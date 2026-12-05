@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js / web build output
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+
+# Rust build output
+services/api/target/
+
+# Turbo / tooling cache
+.turbo/
+*.tsbuildinfo
+
+# Environment / secrets — never commit real values
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Misc
+*.pem
+*.key

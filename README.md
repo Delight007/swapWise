@@ -1,0 +1,49 @@
+# SwapWise
+
+**Understand before you swap.**
+
+SwapWise is a Solana-focused token investigation and transaction-intelligence web application. It helps users verify token identity, inspect security and market data, evaluate a specific swap via a Jupiter quote, and read one consolidated evidence-based report — before deciding what to do.
+
+SwapWise is **not** a trading bot, portfolio tracker, or execution tool. The initial release is quote-only: no swap execution, no custody, no seed phrases or private keys, and no composite "safety score" without an approved methodology.
+
+## Documentation
+
+The product and engineering source of truth lives in [`docs/`](docs/):
+
+- `00_START_HERE.md` — pack overview and non-negotiable principles
+- `01_PRODUCT_REQUIREMENTS.md` — PRD, user journeys, functional requirements
+- `02_SYSTEM_ARCHITECTURE.md` — system boundaries and architectural decisions
+- `03_FRONTEND_ARCHITECTURE.md` — Next.js structure and frontend rules
+- `04_UI_UX_DESIGN_SYSTEM.md` — brand, palette, typography
+- `05_COMPONENT_CATALOG.md` — component decomposition
+- `06_BACKEND_ARCHITECTURE.md` — Rust/Axum module design
+- `07_DATA_MODEL_AND_DATABASE.md` — PostgreSQL schema and rules
+- `08_API_CONTRACTS.md` — `/api/v1` endpoint contracts
+- `09_MARKET_DATA_AND_ANALYSIS.md` — providers, validation, deterministic analysis
+- `10_REALTIME_AND_WEBSOCKETS.md` — streaming architecture
+- `11_SECURITY_PRIVACY_AND_WALLET.md` — security and wallet boundaries
+- `12_TESTING_QA_AND_ACCEPTANCE.md` — test strategy and release gates
+- `13_IMPLEMENTATION_ROADMAP.md` — phased delivery plan
+- `14_DEVIN_MASTER_INSTRUCTIONS.md` — agent operating rules
+- `15_ENVIRONMENT_AND_DEPLOYMENT.md` — environment and deployment
+- `16_OPEN_DECISIONS_AND_ASSUMPTIONS.md` — decisions and provider verification register
+- `17_OFFICIAL_REFERENCES.md` — official documentation links
+- `18_TAILWIND_CSS_V4_IMPLEMENTATION.md` — mandatory Tailwind CSS v4 standard
+
+## Planned stack
+
+- **Web:** Next.js (App Router), React, TypeScript strict, Tailwind CSS v4, TanStack React Query, Axios, Zustand, React Hook Form + Zod, Lightweight Charts, Recharts, Lucide, Sonner
+- **API:** Rust, Axum, Tokio, SQLx, Serde
+- **Database:** Supabase PostgreSQL
+- **Providers:** CoinGecko (market data), Solana RPC (on-chain verification), Jupiter (swap quotes)
+
+## Status
+
+Pre-implementation. Phase 0 (repository foundation and provider verification) is in progress. See `docs/13_IMPLEMENTATION_ROADMAP.md`.
+
+## Development rules (summary)
+
+- One approved feature at a time; test, document, and get approval before proceeding.
+- Every finding carries source, timestamp, status and method. Missing data is never shown as zero or "safe."
+- Provider API keys live only in backend secret storage — never in the frontend.
+- No real secrets in this repository. See `.env.example` for the variable contract.
