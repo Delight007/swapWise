@@ -55,7 +55,15 @@ docs/                   Product & engineering documentation pack
 
 ## Development
 
-Prerequisites: Node.js >= 20.9, pnpm >= 10, Rust stable (pinned via `services/api/rust-toolchain.toml`).
+Prerequisites: Node.js >= 20.9 (pinned to `26.14.0` in `.nvmrc`), pnpm >= 10, Rust stable (pinned via `services/api/rust-toolchain.toml`).
+
+**Node.js in this environment:** a user-local Node 26.14.0 LTS is installed at `~/tools/node` (no sudo required). To use it in any shell:
+
+```bash
+export PATH="$HOME/tools/node/bin:$PATH"
+```
+
+`scripts/dev.sh` locates this install (or nvm/fnm/mise equivalents) automatically, so `bash scripts/dev.sh` works without modifying your shell profile. If you use nvm/fnm/mise instead, `nvm use` / the matching version file will also work.
 
 ```bash
 pnpm install          # install all workspace dependencies
