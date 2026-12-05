@@ -8,12 +8,25 @@ pub struct AppConfig {
     pub host: String,
     pub port: u16,
     pub cors_allowed_origins: Vec<String>,
+    /// Postgres connection string. Optional in development; required when
+    /// `APP_ENV=production` (enforced in `from_env`).
+    pub database_url: Option<String>,
 }
 
 impl AppConfig {
     pub fn from_env() -> anyhow::Result<Self> {
+        let app_env = env::var("APP_ENV").unwrap_or_else(|_| "development".to_string());
+        let database_url = env::var("DATABASE_URL")
+            .ok()
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty());
+
+        if app_env == "production" && database_url.is_none() {
+            anyhow::bail!("DATABASE_URL is required when APP_ENV=production");
+        }
+
         Ok(Self {
-            app_env: env::var("APP_ENV").unwrap_or_else(|_| "development".to_string()),
+            app_env,
             host: env::var("API_HOST").unwrap_or_else(|_| "0.0.0.0".to_string()),
             port: env::var("API_PORT")
                 .ok()
@@ -25,6 +38,7 @@ impl AppConfig {
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect(),
+            database_url,
         })
     }
 }

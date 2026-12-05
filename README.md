@@ -77,6 +77,20 @@ bash scripts/dev.sh   # web + API together
 
 Environment: copy `.env.example` values into local env files as needed. Provider API keys are backend-only and must never be exposed to the frontend or committed.
 
+### Database (Supabase PostgreSQL)
+
+- `DATABASE_URL` — optional in development, **required when `APP_ENV=production`** (API refuses to start without it).
+- Recommended: Supabase **Session Pooler** (port 5432). TLS is enforced by the application.
+- SQLx is the **sole migration executor** — do not run Supabase CLI migrations against the same database. Migrations live in `supabase/migrations/` (see its README for conventions).
+- Apply migrations explicitly (required in production):
+
+  ```bash
+  pnpm db:migrate    # = cargo run --manifest-path services/api/Cargo.toml -- --migrate
+  ```
+
+  In development the API applies pending migrations automatically at startup.
+- `GET /ready` reports database state: `skipped` (no `DATABASE_URL`), `ok`, or `unavailable` (HTTP 503 when a configured database cannot be reached).
+
 ## Development rules (summary)
 
 - One approved feature at a time; test, document, and get approval before proceeding.
