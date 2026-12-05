@@ -39,5 +39,6 @@ playwright-report/
 test-results/
 
 # Misc
+*:Zone.Identifier
 *.pem
 *.key
