@@ -1,0 +1,27 @@
+{
+  "name": "swapwise",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SwapWise — Solana token investigation and transaction intelligence. Understand before you swap.",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=20.9.0",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "db:migrate": "echo \"DB migrations not yet implemented (Phase 1.2+)\" && exit 0",
+    "db:status": "echo \"DB status not yet implemented (Phase 1.2+)\" && exit 0",
+    "api:dev": "cargo run --manifest-path services/api/Cargo.toml",
+    "api:check": "cargo fmt --manifest-path services/api/Cargo.toml -- --check && cargo clippy --manifest-path services/api/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path services/api/Cargo.toml"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13",
+    "typescript": "5.9.3"
+  }
+}

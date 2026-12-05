@@ -1,0 +1,187 @@
+/**
+ * SwapWise API contracts — serialisable public types shared between the
+ * Next.js frontend and the Rust Axum backend.
+ *
+ * Rules (docs/08_API_CONTRACTS.md):
+ * - Types only. No business logic, no provider-specific fields.
+ * - Token amounts are raw base units as decimal strings (never JS numbers).
+ * - Every externally sourced datum carries provenance metadata.
+ */
+
+// ---------------------------------------------------------------------------
+// Common primitives
+// ---------------------------------------------------------------------------
+
+/** Solana mint address (base58, 32–44 chars). Validated server-side too. */
+export type MintAddress = string;
+
+/** Solana network identifier. Initial release supports `solana` only. */
+export type Network = "solana";
+
+/** Data-quality classification (docs/09_MARKET_DATA_AND_ANALYSIS.md §2). */
+export type DataQualityStatus =
+  | "verified"
+  | "calculated"
+  | "estimated"
+  | "unavailable"
+  | "stale"
+  | "conflicting";
+
+/** Section-level completeness status for partial reports. */
+export type SectionStatus = "complete" | "partial" | "unavailable" | "conflicting";
+
+/** UTC RFC 3339 timestamp. */
+export type Timestamp = string;
+
+/** Raw token amount in base units, as a decimal string. */
+export type RawAmount = string;
+
+// ---------------------------------------------------------------------------
+// Provenance — every external observation must carry this (docs/02 §6)
+// ---------------------------------------------------------------------------
+
+export interface Provenance {
+  /** e.g. "coingecko", "solana_rpc", "jupiter", "birdeye" */
+  source: string;
+  /** Safe reference (endpoint category / pool address), never secrets. */
+  sourceReference?: string;
+  /** When the underlying data was observed at the source. */
+  observedAt: Timestamp;
+  /** When SwapWise fetched it. */
+  fetchedAt: Timestamp;
+  status: DataQualityStatus;
+  /** Present when status === "calculated". */
+  methodVersion?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Error envelope (docs/08 §2)
+// ---------------------------------------------------------------------------
+
+export type ApiErrorCode =
+  | "VALIDATION_ERROR"
+  | "NOT_FOUND"
+  | "PROVIDER_UNAVAILABLE"
+  | "PROVIDER_RATE_LIMITED"
+  | "PROVIDER_TIMEOUT"
+  | "INVALID_PROVIDER_RESPONSE"
+  | "DATA_STALE"
+  | "DATA_CONFLICT"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "DATABASE_ERROR"
+  | "INTERNAL_ERROR";
+
+export interface ApiError {
+  code: ApiErrorCode;
+  message: string;
+  requestId: string;
+  retryable: boolean;
+  details?: unknown;
+}
+
+export interface ApiErrorEnvelope {
+  error: ApiError;
+}
+
+// ---------------------------------------------------------------------------
+// Health
+// ---------------------------------------------------------------------------
+
+export interface HealthResponse {
+  status: "ok";
+  service: "swapwise-api";
+  version: string;
+  timestamp: Timestamp;
+}
+
+export interface ReadinessResponse {
+  status: "ready" | "degraded";
+  checks: Record<string, "ok" | "fail" | "skipped">;
+  timestamp: Timestamp;
+}
+
+// ---------------------------------------------------------------------------
+// Investigation contracts (docs/08 §4–§5) — shapes reserved for Phase 3+
+// ---------------------------------------------------------------------------
+
+export interface CreateInvestigationRequest {
+  network: Network;
+  mintAddress: MintAddress;
+  poolAddress?: string | null;
+  includeMarket: boolean;
+  includeSecurity: boolean;
+  transaction?: TransactionContext | null;
+}
+
+export interface TransactionContext {
+  inputMint: MintAddress;
+  outputMint: MintAddress;
+  /** Raw base units as string. */
+  amountRaw: RawAmount;
+  amountDecimals: number;
+}
+
+export type FindingCategory = "security" | "market" | "transaction";
+export type FindingSeverity = "info" | "warning" | "critical";
+
+export interface Finding {
+  code: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  status: DataQualityStatus;
+  title: string;
+  summary: string;
+  evidence: Record<string, unknown>;
+  source: string;
+  observedAt: Timestamp;
+  methodVersion?: string;
+}
+
+export interface InvestigationReport {
+  id: string;
+  reportVersion: number;
+  status: SectionStatus;
+  token: {
+    network: Network;
+    mintAddress: MintAddress;
+    name: string | null;
+    symbol: string | null;
+    tokenProgram: string;
+  };
+  dataQuality: {
+    overall: SectionStatus;
+    sections: Record<string, SectionStatus>;
+  };
+  findings: Finding[];
+  createdAt: Timestamp;
+}
+
+// ---------------------------------------------------------------------------
+// Quote contracts (docs/08 §6) — shapes reserved for Phase 7
+// ---------------------------------------------------------------------------
+
+export interface QuoteRequest {
+  network: Network;
+  inputMint: MintAddress;
+  outputMint: MintAddress;
+  amountRaw: RawAmount;
+  inputDecimals: number;
+}
+
+export interface QuoteResponse {
+  inputMint: MintAddress;
+  outputMint: MintAddress;
+  inAmount: RawAmount;
+  outAmount: RawAmount;
+  /** Minimum output after slippage, when returned by provider. */
+  otherAmountThreshold?: RawAmount;
+  slippageBps?: number;
+  /** Price impact in percentage points (e.g. -0.1 = -0.1%). */
+  priceImpact?: number;
+  routeSummary?: unknown;
+  feeBps?: number;
+  provider: string;
+  quotedAt: Timestamp;
+  provenance: Provenance;
+}

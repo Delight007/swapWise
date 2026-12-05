@@ -1,0 +1,127 @@
+use std::time::Duration;
+
+use axum::extract::Request;
+use axum::http::{header, HeaderValue, Method};
+use axum::response::Response;
+use tower_http::cors::CorsLayer;
+use tower_http::trace::TraceLayer;
+
+use crate::config::AppConfig;
+use crate::routes;
+
+/// Builds the application router.
+///
+/// Route handlers must stay thin: parse input, call a service, map the result.
+/// No provider parsing or business logic lives here (docs/06 §3).
+pub fn build_router(config: &AppConfig) -> axum::Router {
+    let cors = CorsLayer::new()
+        .allow_origin(
+            config
+                .cors_allowed_origins
+                .iter()
+                .filter_map(|o| o.parse::<HeaderValue>().ok())
+                .collect::<Vec<_>>(),
+        )
+        .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
+        .max_age(Duration::from_secs(3600));
+
+    axum::Router::new()
+        .merge(routes::router())
+        // /api/v1 namespace is mounted here as endpoints are added.
+        .nest("/api/v1", axum::Router::new())
+        .layer(cors)
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(|request: &Request| {
+                    tracing::info_span!(
+                        "http_request",
+                        method = %request.method(),
+                        uri = %request.uri(),
+                    )
+                })
+                .on_response(
+                    |response: &Response, latency: Duration, _span: &tracing::Span| {
+                        tracing::info!(
+                            status = response.status().as_u16(),
+                            latency_ms = latency.as_millis() as u64,
+                            "request completed"
+                        );
+                    },
+                ),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    use super::*;
+
+    fn test_config() -> AppConfig {
+        AppConfig {
+            app_env: "test".to_string(),
+            host: "127.0.0.1".to_string(),
+            port: 0,
+            cors_allowed_origins: vec!["http://localhost:3000".to_string()],
+        }
+    }
+
+    #[tokio::test]
+    async fn health_returns_ok() {
+        let app = build_router(&test_config());
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/health")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["status"], "ok");
+        assert_eq!(json["service"], "swapwise-api");
+    }
+
+    #[tokio::test]
+    async fn ready_reports_database_skipped() {
+        let app = build_router(&test_config());
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/ready")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["checks"]["database"], "skipped");
+    }
+
+    #[tokio::test]
+    async fn unknown_route_returns_404() {
+        let app = build_router(&test_config());
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/does-not-exist")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+}

@@ -1,10 +1,24 @@
 # Provider Access Verification — Phase 0
 
-**Date:** 2026-12-05
+**Date:** 2026-12-05 (updated after owner review)
 **Status:** Partial — live verification performed where credentials allowed; key-gated checks documented and pending keys.
 **Rule:** No API keys or credentials appear in this document or in logs.
 
-## 1. Jupiter Swap API V2 — VERIFIED (quote-only, keyless)
+## Verification status legend
+
+Each provider capability below is classified as:
+
+- **VERIFIED-AUTH** — authenticated connectivity tested live with a real key and response inspected.
+- **VERIFIED-PUBLIC** — functionality verified live without authentication (public/keyless endpoints or public RPC).
+- **DOCS-ONLY** — endpoint/contract confirmed from official documentation; authenticated access not yet tested.
+- **UNVERIFIED** — capability assumed or pending; must not be treated as available.
+- **UNAVAILABLE-FREE** — confirmed or strongly evidenced to require a paid plan; blocked pending owner approval.
+
+Current credential state: **no provider API keys have been issued yet**. Therefore no capability in this document is VERIFIED-AUTH at this time.
+
+## 1. Jupiter Swap API V2 — VERIFIED-PUBLIC (quote-only, keyless)
+
+Classification note: verified **without** an API key. Authenticated (`x-api-key`) connectivity is DOCS-ONLY until a key is issued and tested.
 
 Live test executed against `https://api.jup.ag/swap/v2/order` (no `taker` param):
 
@@ -17,6 +31,8 @@ Live test executed against `https://api.jup.ag/swap/v2/order` (no `taker` param)
 - **Decision recorded:** quote-only usage approved; `/order` without `taker`. No `/execute`, no transaction building.
 
 ## 2. CoinGecko — PARTIALLY VERIFIED (Demo key required for most onchain endpoints)
+
+**Mandatory configuration rule:** the CoinGecko **Demo API key is REQUIRED** in backend configuration (`COINGECKO_API_KEY` + `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3`) for all onchain endpoints used by SwapWise (search, pools, OHLCV, trades). Keyless access is inconsistent and must not be relied upon. Until a key is issued, all CoinGecko onchain capabilities below are **DOCS-ONLY**; the two endpoints observed responding keyless are VERIFIED-PUBLIC but must still be accessed via the keyed client in production code.
 
 ### Keyless behaviour (tested live, no key)
 
@@ -46,7 +62,7 @@ Note: CoinGecko's own skill doc claims keyless cannot call `/onchain`, but live 
 
 ## 3. Solana RPC — PARTIALLY VERIFIED
 
-### Public RPC (api.mainnet-beta.solana.com) — verified live
+### Public RPC (api.mainnet-beta.solana.com) — VERIFIED-PUBLIC
 
 `getAccountInfo` with `encoding: "jsonParsed"` on a mint account returns everything FR-005 needs:
 
@@ -57,7 +73,9 @@ Note: CoinGecko's own skill doc claims keyless cannot call `/onchain`, but live 
 
 This validates the parsing approach; production will use Helius (adapter-isolated).
 
-### Helius — endpoint reachable, auth-gated
+### Helius — endpoint reachable; authenticated access UNVERIFIED (DOCS-ONLY until key tested)
+
+`mainnet.helius-rpc.com` responds but returns HTTP 401 without a key. **Helius must not be described as authenticated/verified until a real API key has been tested.** All Helius capabilities below are DOCS-ONLY.
 
 - `https://mainnet.helius-rpc.com/` responds (HTTP 401 without key) — endpoint live.
 - Plan gates from docs: Free $0 (1M credits/mo, 10 RPC req/s, 2 DAS req/s); Developer $49/mo (10M credits, 50/10 req/s); Business $499/mo.
@@ -66,7 +84,9 @@ This validates the parsing approach; production will use Helius (adapter-isolate
 - DAS `getAsset`/`getAssetBatch` available for mint metadata incl. Token-2022 — to be verified with key.
 - **Pending:** Helius API key (free signup) needed to verify `getAccountInfo`, `getAsset`, WS connect.
 
-## 4. Birdeye — PENDING KEY (Standard plan access unverified)
+## 4. Birdeye — UNVERIFIED (key required; paid tier likely needed)
+
+All Birdeye capabilities are DOCS-ONLY/UNVERIFIED until a Standard key is issued and holder endpoints are tested. Holder distribution is tentatively **UNAVAILABLE-FREE** pending that test — do not build features assuming it works.
 
 - `https://public-api.birdeye.so/` reachable (301 → docs host).
 - Standard (free) tier: 30,000 compute units/mo, **1 rps**, "limited" data access — docs mark holder endpoints as "Lite" accessibility ($39/mo), i.e. **likely NOT on Standard**. Must be verified empirically with a key before purchase.

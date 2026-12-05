@@ -39,7 +39,35 @@ The product and engineering source of truth lives in [`docs/`](docs/):
 
 ## Status
 
-Pre-implementation. Phase 0 (repository foundation and provider verification) is in progress. See `docs/13_IMPLEMENTATION_ROADMAP.md`.
+Phase 1 in progress. Phase 1.1 (monorepo foundation) complete: pnpm workspace + Turborepo, Next.js app with Tailwind CSS v4 tokens, Rust Axum API skeleton with `/health` and `/ready`, shared API contracts package. See `docs/13_IMPLEMENTATION_ROADMAP.md` and `docs/19_PROVIDER_VERIFICATION.md`.
+
+## Repository layout
+
+```text
+apps/web/               Next.js App Router frontend (Tailwind CSS v4)
+services/api/           Rust Axum backend API
+packages/api-contracts/ Shared serialisable API types (TS)
+packages/shared-config/ Shared tsconfig base
+supabase/migrations/    PostgreSQL migrations (added with persistence work)
+scripts/                Developer helper scripts
+docs/                   Product & engineering documentation pack
+```
+
+## Development
+
+Prerequisites: Node.js >= 20.9, pnpm >= 10, Rust stable (pinned via `services/api/rust-toolchain.toml`).
+
+```bash
+pnpm install          # install all workspace dependencies
+pnpm dev              # run all apps with live reload (turbo)
+pnpm build            # production build
+pnpm typecheck        # TypeScript checks across workspaces
+pnpm api:dev          # run only the Rust API (cargo run)
+pnpm api:check        # cargo fmt --check + clippy -D warnings + test
+bash scripts/dev.sh   # web + API together
+```
+
+Environment: copy `.env.example` values into local env files as needed. Provider API keys are backend-only and must never be exposed to the frontend or committed.
 
 ## Development rules (summary)
 

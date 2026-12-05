@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --sw-bg: #F6F8F5;
+  --sw-surface: #FFFFFF;
+  --sw-surface-muted: #EDF3EF;
+  --sw-primary: #087E6E;
+  --sw-primary-hover: #06695C;
+  --sw-deep: #123D35;
+  --sw-accent: #56B99A;
+  --sw-text: #172B25;
+  --sw-text-muted: #66766F;
+  --sw-border: #DDE6E0;
+  --sw-warning: #B7791F;
+  --sw-warning-bg: #FFF5DF;
+  --sw-danger: #C4474D;
+  --sw-danger-bg: #FDECEE;
+  --sw-success: #16845B;
+  --sw-success-bg: #E8F6EF;
+  --sw-info: #3478A5;
+  --sw-info-bg: #EAF3FA;
+}
+
+@theme inline {
+  --color-sw-bg: var(--sw-bg);
+  --color-sw-surface: var(--sw-surface);
+  --color-sw-surface-muted: var(--sw-surface-muted);
+  --color-sw-primary: var(--sw-primary);
+  --color-sw-primary-hover: var(--sw-primary-hover);
+  --color-sw-deep: var(--sw-deep);
+  --color-sw-accent: var(--sw-accent);
+  --color-sw-text: var(--sw-text);
+  --color-sw-muted: var(--sw-text-muted);
+  --color-sw-border: var(--sw-border);
+  --color-sw-warning: var(--sw-warning);
+  --color-sw-warning-bg: var(--sw-warning-bg);
+  --color-sw-danger: var(--sw-danger);
+  --color-sw-danger-bg: var(--sw-danger-bg);
+  --color-sw-success: var(--sw-success);
+  --color-sw-success-bg: var(--sw-success-bg);
+  --color-sw-info: var(--sw-info);
+  --color-sw-info-bg: var(--sw-info-bg);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--sw-bg);
+  color: var(--sw-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sw-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
