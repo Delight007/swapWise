@@ -89,6 +89,7 @@ Environment: copy `.env.example` values into local env files as needed. Provider
   ```
 
   In development the API applies pending migrations automatically at startup.
+
 - `GET /ready` reports database state: `skipped` (no `DATABASE_URL`), `ok`, or `unavailable` (HTTP 503 when a configured database cannot be reached).
 
 ## Development rules (summary)

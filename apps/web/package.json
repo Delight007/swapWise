@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "echo \"eslint not configured yet (Phase 1.5)\" && exit 0",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "echo \"no tests yet\" && exit 0",
     "test:e2e": "echo \"playwright not configured yet (Phase 1.5)\" && exit 0"
@@ -24,6 +24,8 @@
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
     "postcss": "8.5.34",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"

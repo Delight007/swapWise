@@ -1,14 +1,10 @@
-mod app;
-mod config;
-mod db;
-mod errors;
-mod routes;
-mod state;
-
 use std::net::SocketAddr;
 
 use anyhow::Context;
-use state::AppState;
+use swapwise_api::app;
+use swapwise_api::config::AppConfig;
+use swapwise_api::db;
+use swapwise_api::state::AppState;
 use tracing_subscriber::EnvFilter;
 
 const USAGE: &str = "swapwise-api [--migrate]\n\n  --migrate  Apply pending database migrations and exit (does not start the server).";
@@ -38,7 +34,7 @@ async fn main() -> anyhow::Result<()> {
         anyhow::bail!("unknown argument '{unknown}'\n{USAGE}");
     }
 
-    let config = config::AppConfig::from_env()?;
+    let config = AppConfig::from_env()?;
     let pool = match &config.database_url {
         Some(url) => {
             let pool = db::create_pool(url).context("failed to create database pool")?;

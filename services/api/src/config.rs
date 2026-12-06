@@ -11,6 +11,8 @@ pub struct AppConfig {
     /// Postgres connection string. Optional in development; required when
     /// `APP_ENV=production` (enforced in `from_env`).
     pub database_url: Option<String>,
+    /// Global request timeout in milliseconds (default 30s).
+    pub request_timeout_ms: u64,
 }
 
 impl AppConfig {
@@ -39,6 +41,10 @@ impl AppConfig {
                 .filter(|s| !s.is_empty())
                 .collect(),
             database_url,
+            request_timeout_ms: env::var("REQUEST_TIMEOUT_MS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(30_000),
         })
     }
 }

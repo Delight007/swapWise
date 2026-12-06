@@ -2,7 +2,8 @@
   "extends": "@swapwise/shared-config/tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": []
+    "types": ["vitest/globals"],
+    "lib": ["ES2022"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
 }

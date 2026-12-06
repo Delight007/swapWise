@@ -11,12 +11,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "echo \"no tests yet\" && exit 0",
-    "lint": "echo \"lint not configured yet\" && exit 0",
-    "build": "tsc -p tsconfig.build.json"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@swapwise/shared-config": "workspace:*",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
   }
 }

@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --sw-bg: #F6F8F5;
-  --sw-surface: #FFFFFF;
-  --sw-surface-muted: #EDF3EF;
-  --sw-primary: #087E6E;
-  --sw-primary-hover: #06695C;
-  --sw-deep: #123D35;
-  --sw-accent: #56B99A;
-  --sw-text: #172B25;
-  --sw-text-muted: #66766F;
-  --sw-border: #DDE6E0;
-  --sw-warning: #B7791F;
-  --sw-warning-bg: #FFF5DF;
-  --sw-danger: #C4474D;
-  --sw-danger-bg: #FDECEE;
-  --sw-success: #16845B;
-  --sw-success-bg: #E8F6EF;
-  --sw-info: #3478A5;
-  --sw-info-bg: #EAF3FA;
+  --sw-bg: #f6f8f5;
+  --sw-surface: #ffffff;
+  --sw-surface-muted: #edf3ef;
+  --sw-primary: #087e6e;
+  --sw-primary-hover: #06695c;
+  --sw-deep: #123d35;
+  --sw-accent: #56b99a;
+  --sw-text: #172b25;
+  --sw-text-muted: #66766f;
+  --sw-border: #dde6e0;
+  --sw-warning: #b7791f;
+  --sw-warning-bg: #fff5df;
+  --sw-danger: #c4474d;
+  --sw-danger-bg: #fdecee;
+  --sw-success: #16845b;
+  --sw-success-bg: #e8f6ef;
+  --sw-info: #3478a5;
+  --sw-info-bg: #eaf3fa;
 }
 
 @theme inline {

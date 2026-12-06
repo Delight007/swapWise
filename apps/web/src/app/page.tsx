@@ -7,8 +7,7 @@ export default function HomePage() {
           Understand before you swap.
         </h1>
         <p className="mt-3 text-sm leading-6 text-sw-text-muted">
-          Solana token investigation and transaction intelligence. Foundation
-          scaffold — Phase 1.1.
+          Solana token investigation and transaction intelligence. Foundation scaffold — Phase 1.1.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <span className="rounded-full bg-sw-success-bg px-3 py-1 text-xs font-medium text-sw-success">

@@ -20,12 +20,7 @@ export type Network = "solana";
 
 /** Data-quality classification (docs/09_MARKET_DATA_AND_ANALYSIS.md §2). */
 export type DataQualityStatus =
-  | "verified"
-  | "calculated"
-  | "estimated"
-  | "unavailable"
-  | "stale"
-  | "conflicting";
+  "verified" | "calculated" | "estimated" | "unavailable" | "stale" | "conflicting";
 
 /** Section-level completeness status for partial reports. */
 export type SectionStatus = "complete" | "partial" | "unavailable" | "conflicting";
@@ -58,19 +53,28 @@ export interface Provenance {
 // Error envelope (docs/08 §2)
 // ---------------------------------------------------------------------------
 
-export type ApiErrorCode =
-  | "VALIDATION_ERROR"
-  | "NOT_FOUND"
-  | "PROVIDER_UNAVAILABLE"
-  | "PROVIDER_RATE_LIMITED"
-  | "PROVIDER_TIMEOUT"
-  | "INVALID_PROVIDER_RESPONSE"
-  | "DATA_STALE"
-  | "DATA_CONFLICT"
-  | "UNAUTHORIZED"
-  | "FORBIDDEN"
-  | "DATABASE_ERROR"
-  | "INTERNAL_ERROR";
+/**
+ * Canonical API error codes. The registry lives in `error-codes.json` at the
+ * package root; `tests/contracts.test.ts` asserts this list matches it, and
+ * the Rust backend validates its ErrorCode set against the same file.
+ */
+export const ERROR_CODES = [
+  "VALIDATION_ERROR",
+  "NOT_FOUND",
+  "PROVIDER_UNAVAILABLE",
+  "PROVIDER_RATE_LIMITED",
+  "PROVIDER_TIMEOUT",
+  "INVALID_PROVIDER_RESPONSE",
+  "DATA_STALE",
+  "DATA_CONFLICT",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "DATABASE_ERROR",
+  "REQUEST_TIMEOUT",
+  "INTERNAL_ERROR",
+] as const;
+
+export type ApiErrorCode = (typeof ERROR_CODES)[number];
 
 export interface ApiError {
   code: ApiErrorCode;

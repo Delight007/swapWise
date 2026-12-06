@@ -18,8 +18,28 @@ pub enum ErrorCode {
     Unauthorized,
     Forbidden,
     Database,
+    RequestTimeout,
     Internal,
 }
+
+/// Every error code the API can emit. Kept in sync with the canonical
+/// registry `packages/api-contracts/error-codes.json` — a unit test asserts
+/// equality so the two cannot drift.
+pub const ALL_ERROR_CODES: &[ErrorCode] = &[
+    ErrorCode::Validation,
+    ErrorCode::NotFound,
+    ErrorCode::ProviderUnavailable,
+    ErrorCode::ProviderRateLimited,
+    ErrorCode::ProviderTimeout,
+    ErrorCode::InvalidProviderResponse,
+    ErrorCode::DataStale,
+    ErrorCode::DataConflict,
+    ErrorCode::Unauthorized,
+    ErrorCode::Forbidden,
+    ErrorCode::Database,
+    ErrorCode::RequestTimeout,
+    ErrorCode::Internal,
+];
 
 impl ErrorCode {
     pub fn as_str(self) -> &'static str {
@@ -35,6 +55,7 @@ impl ErrorCode {
             Self::Unauthorized => "UNAUTHORIZED",
             Self::Forbidden => "FORBIDDEN",
             Self::Database => "DATABASE_ERROR",
+            Self::RequestTimeout => "REQUEST_TIMEOUT",
             Self::Internal => "INTERNAL_ERROR",
         }
     }
@@ -47,6 +68,7 @@ impl ErrorCode {
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::ProviderRateLimited => StatusCode::TOO_MANY_REQUESTS,
             Self::ProviderTimeout | Self::ProviderUnavailable => StatusCode::BAD_GATEWAY,
+            Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
             Self::InvalidProviderResponse | Self::DataConflict | Self::DataStale => {
                 StatusCode::UNPROCESSABLE_ENTITY
             }
@@ -61,6 +83,7 @@ impl ErrorCode {
                 | Self::ProviderRateLimited
                 | Self::ProviderTimeout
                 | Self::Database
+                | Self::RequestTimeout
         )
     }
 }
@@ -93,6 +116,8 @@ pub enum AppError {
     Forbidden,
     #[error("database error")]
     Database(#[source] anyhow::Error),
+    #[error("request timeout")]
+    RequestTimeout,
     #[error("internal error")]
     Internal(#[source] anyhow::Error),
 }
@@ -111,6 +136,7 @@ impl AppError {
             Self::Unauthorized => ErrorCode::Unauthorized,
             Self::Forbidden => ErrorCode::Forbidden,
             Self::Database(_) => ErrorCode::Database,
+            Self::RequestTimeout => ErrorCode::RequestTimeout,
             Self::Internal(_) => ErrorCode::Internal,
         }
     }
@@ -131,6 +157,7 @@ impl AppError {
             Self::DataConflict(m) => m.clone(),
             Self::Unauthorized => "Authentication required.".to_string(),
             Self::Forbidden => "You do not have access to this resource.".to_string(),
+            Self::RequestTimeout => "The request timed out.".to_string(),
             Self::Database(_) | Self::Internal(_) => "An internal error occurred.".to_string(),
         }
     }
@@ -178,3 +205,28 @@ impl IntoResponse for AppError {
 }
 
 pub type ApiResult<T> = Result<T, AppError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The canonical registry lives in the shared contracts package; the
+    /// Rust error codes must match it exactly (docs/08 + Phase 1.3).
+    #[test]
+    fn error_codes_match_canonical_registry() {
+        let registry: Vec<String> = serde_json::from_str(include_str!(
+            "../../../packages/api-contracts/error-codes.json"
+        ))
+        .expect("error-codes.json must be a JSON array of strings");
+
+        let mut ours: Vec<String> = ALL_ERROR_CODES
+            .iter()
+            .map(|c| c.as_str().to_string())
+            .collect();
+        ours.sort();
+        let mut theirs = registry;
+        theirs.sort();
+
+        assert_eq!(ours, theirs);
+    }
+}
