@@ -1,119 +1,118 @@
 "use client";
-
+import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { toast } from "sonner";
-import { Compass } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
-import { Logo } from "@/components/layout/sidebar";
-
-const schema = z
-  .object({
-    name: z.string().min(2, "Enter your name"),
-    email: z.string().email("Enter a valid email address"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirmPassword: z.string(),
-  })
-  .refine((v) => v.password === v.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  });
-type FormValues = z.infer<typeof schema>;
-
-export default function SignupPage() {
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) });
-
-  const onSubmit = async () => {
-    // Auth provider not yet implemented (open decision #1) — do not fake it.
-    toast.info("Registration is not available yet. This is a UI foundation.");
-  };
-
+import { ArrowRight, Eye, EyeOff, Mail, LockKeyhole, UserRound, Layers } from "lucide-react";
+export default function Signup() {
+  const [show, setShow] = useState(false);
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      {/* Form side */}
-      <div className="flex flex-col justify-center bg-sw-bg px-6 py-12 sm:px-12">
-        <div className="mx-auto w-full max-w-sm">
-          <Logo />
-          <h1 className="mt-8 text-2xl font-bold tracking-tight text-sw-ink">
-            Create your account
-          </h1>
-          <p className="mt-2 text-sm text-sw-muted">
-            Save investigations and build your watchlist.
+    <main className="grid min-h-screen bg-white md:grid-cols-2">
+      <section className="flex items-center justify-center px-6 py-10">
+        <div className="w-full max-w-[390px]">
+          <Link href="/" className="mb-10 flex items-center gap-2 text-lg font-extrabold">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
+              »
+            </span>
+            SwapWise
+          </Link>
+          <h1 className="text-3xl font-extrabold">Create Account</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Join SwapWise and start your Solana research journey.
           </p>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-4" noValidate>
-            <Field label="Name" htmlFor="name" error={errors.name?.message}>
-              <Input
-                id="name"
-                autoComplete="name"
-                aria-invalid={!!errors.name}
-                {...register("name")}
-              />
-            </Field>
-            <Field label="Email" htmlFor="email" error={errors.email?.message}>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                aria-invalid={!!errors.email}
-                {...register("email")}
-              />
-            </Field>
-            <Field label="Password" htmlFor="password" error={errors.password?.message}>
-              <Input
-                id="password"
+          <form
+            className="mt-6 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              alert("Account creation is not connected yet.");
+            }}
+          >
+            <label className="block text-xs font-bold">
+              Full Name
+              <div className="relative mt-1.5">
+                <UserRound className="absolute left-3 top-3 text-slate-400" size={15} />
+                <input required placeholder="Your name" className="field pl-9" />
+              </div>
+            </label>
+            <label className="block text-xs font-bold">
+              Email Address
+              <div className="relative mt-1.5">
+                <Mail className="absolute left-3 top-3 text-slate-400" size={15} />
+                <input required type="email" placeholder="you@example.com" className="field pl-9" />
+              </div>
+            </label>
+            <label className="block text-xs font-bold">
+              Password
+              <div className="relative mt-1.5">
+                <LockKeyhole className="absolute left-3 top-3 text-slate-400" size={15} />
+                <input
+                  required
+                  minLength={8}
+                  type={show ? "text" : "password"}
+                  placeholder="Create a password"
+                  className="field pl-9 pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow(!show)}
+                  className="absolute right-3 top-3 text-slate-400"
+                >
+                  {show ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </label>
+            <label className="block text-xs font-bold">
+              Confirm Password
+              <input
+                required
+                minLength={8}
                 type="password"
-                autoComplete="new-password"
-                aria-invalid={!!errors.password}
-                {...register("password")}
+                placeholder="Confirm your password"
+                className="field mt-1.5"
               />
-            </Field>
-            <Field
-              label="Confirm password"
-              htmlFor="confirmPassword"
-              error={errors.confirmPassword?.message}
-            >
-              <Input
-                id="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                aria-invalid={!!errors.confirmPassword}
-                {...register("confirmPassword")}
-              />
-            </Field>
-            <Button type="submit" className="w-full" loading={isSubmitting}>
-              Create account
-            </Button>
+            </label>
+            <button className="btn btn-primary mt-2 w-full">
+              Create Account <ArrowRight size={14} />
+            </button>
           </form>
-
-          <p className="mt-6 text-center text-sm text-sw-muted">
+          <div className="my-4 flex items-center gap-3 text-[10px] text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />
+            Or sign up with
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button className="btn btn-outline">Google</button>
+            <button className="btn btn-outline">Wallet</button>
+          </div>
+          <p className="mt-6 text-center text-xs text-slate-500">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-sw-primary hover:underline">
+            <Link className="font-bold text-blue-600" href="/login">
               Sign in
             </Link>
           </p>
-        </div>
-      </div>
-
-      {/* Branded visual side */}
-      <div className="relative hidden bg-sw-primary lg:flex lg:items-center lg:justify-center">
-        <div className="max-w-md px-12 text-center text-white">
-          <Compass className="mx-auto h-12 w-12 opacity-90" aria-hidden />
-          <h2 className="mt-6 text-3xl font-bold tracking-tight">Know what you&apos;re buying.</h2>
-          <p className="mt-4 text-white/80">
-            Join SwapWise to track tokens, revisit past research and catch up on your watchlist —
-            all with transparent, sourced data.
+          <p className="mt-4 text-center text-[10px] text-slate-400">
+            Demo UI — authentication is not connected.
           </p>
         </div>
-      </div>
-    </div>
+      </section>
+      <aside className="relative hidden items-center overflow-hidden bg-gradient-to-br from-blue-50 via-[#eaf2ff] to-white p-12 md:flex">
+        <div className="absolute right-10 top-10 h-80 w-80 rounded-full bg-blue-200/60 blur-3xl" />
+        <div className="relative mx-auto max-w-sm">
+          <div className="mb-12 grid h-48 place-items-center">
+            <div className="relative grid h-36 w-36 place-items-center rounded-[32px] border border-blue-200 bg-white/80 shadow-2xl shadow-blue-200/70">
+              <Layers size={70} className="text-blue-600" />
+              <span className="absolute -right-8 -top-5 h-12 w-12 rounded-xl bg-blue-300/70" />
+              <span className="absolute -bottom-5 -left-8 h-14 w-14 rounded-xl bg-indigo-200/80" />
+            </div>
+          </div>
+          <h2 className="text-3xl font-extrabold">
+            Build Your
+            <br />
+            Research Portfolio
+          </h2>
+          <p className="mt-4 text-sm leading-6 text-slate-600">
+            Track tokens, save insights, and stay informed.
+          </p>
+        </div>
+      </aside>
+    </main>
   );
 }
