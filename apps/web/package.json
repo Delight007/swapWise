@@ -9,14 +9,23 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"no tests yet\" && exit 0",
+    "test": "vitest run",
     "test:e2e": "echo \"playwright not configured yet (Phase 1.5)\" && exit 0"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
     "@swapwise/api-contracts": "workspace:*",
+    "@tanstack/react-query": "^5.108.6",
+    "axios": "^1.22.0",
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.93.0",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@swapwise/shared-config": "workspace:*",
@@ -28,6 +37,7 @@
     "eslint-config-next": "16.5.0",
     "postcss": "8.5.34",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
   }
 }
