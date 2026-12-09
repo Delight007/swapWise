@@ -393,3 +393,93 @@ async fn identity_token_2022_mint() {
     assert_eq!(json["mintAuthority"], serde_json::Value::Null);
     assert_eq!(json["freezeAuthority"], "11111111111111111111111111111111");
 }
+
+/// Mock RPC returning a raw response (status + body) for error-path tests.
+async fn mock_rpc_raw(status: u16, body: String) -> String {
+    let app = axum::Router::new().route(
+        "/",
+        axum::routing::post(move || {
+            let body = body.clone();
+            async move {
+                (
+                    axum::http::StatusCode::from_u16(status).unwrap(),
+                    [(axum::http::header::CONTENT_TYPE, "application/json")],
+                    body,
+                )
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    format!("http://{addr}")
+}
+
+#[tokio::test]
+async fn identity_rpc_http_error_maps_to_provider_unavailable() {
+    let url = mock_rpc_raw(500, "{}".to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(json["error"]["code"], "PROVIDER_UNAVAILABLE");
+    assert_eq!(json["error"]["retryable"], true);
+}
+
+#[tokio::test]
+async fn identity_rpc_malformed_json_maps_to_invalid_response() {
+    let url = mock_rpc_raw(200, "not json".to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json["error"]["code"], "INVALID_PROVIDER_RESPONSE");
+}
+
+#[tokio::test]
+async fn identity_rpc_error_object_maps_to_provider_unavailable() {
+    let url = mock_rpc_raw(
+        200,
+        serde_json::json!({
+            "jsonrpc": "2.0", "id": 1,
+            "error": { "code": -32602, "message": "Invalid param: Invalid public key input" }
+        })
+        .to_string(),
+    )
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(json["error"]["code"], "PROVIDER_UNAVAILABLE");
+}
+
+#[tokio::test]
+async fn identity_rpc_unexpected_shape_is_safe() {
+    // Valid JSON-RPC envelope but result.value is an unexpected scalar.
+    let url = mock_rpc_server(serde_json::json!("unexpected")).await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    // Value exists but isn't an account object → not-a-token-mint, never a panic.
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["classification"], "not-a-token-mint");
+}
