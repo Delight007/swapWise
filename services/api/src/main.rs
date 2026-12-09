@@ -59,6 +59,12 @@ async fn main() -> anyhow::Result<()> {
             .solana_rpc_url
             .as_ref()
             .map(|url| swapwise_api::providers::solana_rpc::SolanaRpc::new(url.clone())),
+        coingecko: config.coingecko_demo_api_key.as_ref().map(|key| {
+            swapwise_api::providers::coingecko::CoinGeckoClient::new(
+                config.coingecko_base_url.clone(),
+                key.clone(),
+            )
+        }),
     };
     let app = app::build_router(app_state);
 

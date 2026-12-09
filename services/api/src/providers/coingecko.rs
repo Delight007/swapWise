@@ -1,0 +1,335 @@
+//! CoinGecko onchain provider — token search via `/onchain/search/pools`.
+//!
+//! IMPORTANT scope notes:
+//! - Searches page 1 only; CoinGecko returns up to ~20 pool results. Results
+//!   are NOT exhaustive — no pagination is implemented.
+//! - Response is JSON:API-style: pools in `data[]` reference tokens/dexes in
+//!   `included[]` via `relationships.*.data.id`. Exact attribute names are
+//!   unverified until a live Demo-key call; extraction is defensive.
+//! - Candidates are NOT verified identities — `quality` is always "estimated".
+//!   Mint truth is established independently via the Solana RPC identity
+//!   endpoint (Task 3.1).
+
+use serde_json::Value;
+
+use crate::dto::token::{SearchPool, TokenSearchCandidate};
+use crate::errors::AppError;
+use crate::utils::validation::is_solana_mint_address;
+
+const SEARCH_PATH: &str = "/onchain/search/pools";
+
+/// CoinGecko Demo client. `api_key` goes in the `x-cg-demo-api-key` header —
+/// never in the URL, never logged.
+pub struct CoinGeckoClient {
+    client: reqwest::Client,
+    base_url: String,
+    api_key: String,
+}
+
+impl Clone for CoinGeckoClient {
+    fn clone(&self) -> Self {
+        Self {
+            client: self.client.clone(),
+            base_url: self.base_url.clone(),
+            api_key: self.api_key.clone(),
+        }
+    }
+}
+
+impl CoinGeckoClient {
+    pub fn new(base_url: impl Into<String>, api_key: impl Into<String>) -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(10))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
+            base_url: base_url.into(),
+            api_key: api_key.into(),
+        }
+    }
+
+    /// `GET /onchain/search/pools?query=&network=solana&include=base_token,quote_token,dex`
+    /// Returns normalized, mint-deduped candidates (page 1 only, ≤20 pools).
+    pub async fn search_tokens(&self, query: &str) -> Result<Vec<TokenSearchCandidate>, AppError> {
+        let url = format!(
+            "{}{}?query={}&network=solana&include=base_token,quote_token,dex",
+            self.base_url.trim_end_matches('/'),
+            SEARCH_PATH,
+            urlencoding(query)
+        );
+
+        let resp = self
+            .client
+            .get(&url)
+            .header("x-cg-demo-api-key", &self.api_key)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    AppError::ProviderTimeout("CoinGecko request timed out.".to_string())
+                } else {
+                    AppError::ProviderUnavailable("CoinGecko is unavailable.".to_string())
+                }
+            })?;
+
+        if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return Err(AppError::ProviderRateLimited(
+                "CoinGecko rate limit reached.".to_string(),
+            ));
+        }
+        if !resp.status().is_success() {
+            return Err(AppError::ProviderUnavailable(
+                "CoinGecko request failed.".to_string(),
+            ));
+        }
+
+        let body: Value = resp.json().await.map_err(|_| {
+            AppError::InvalidProviderResponse(
+                "CoinGecko returned a malformed response.".to_string(),
+            )
+        })?;
+
+        normalize_search_response(&body)
+    }
+}
+
+/// Minimal query escaping — CoinGecko queries are short user text; encode the
+/// few characters that break a query string.
+fn urlencoding(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            ' ' => "%20".to_string(),
+            '&' => "%26".to_string(),
+            '=' => "%3D".to_string(),
+            '#' => "%23".to_string(),
+            '%' => "%25".to_string(),
+            '+' => "%2B".to_string(),
+            c if c.is_ascii_alphanumeric() || "-._~".contains(c) => c.to_string(),
+            c => format!("%{:02X}", c as u32),
+        })
+        .collect()
+}
+
+/// Finds an `included` resource by type+id. Returns None when absent.
+fn included<'a>(included: &'a [Value], ty: &str, id: &str) -> Option<&'a Value> {
+    included.iter().find(|r| {
+        r.get("type").and_then(Value::as_str) == Some(ty)
+            && r.get("id").and_then(Value::as_str) == Some(id)
+    })
+}
+
+/// Resolves a `relationships.<name>.data.id` to its included resource.
+fn relationship<'a>(pool: &'a Value, included_list: &'a [Value], rel: &str) -> Option<&'a Value> {
+    let id = pool
+        .pointer(&format!("/relationships/{rel}/data/id"))
+        .and_then(Value::as_str)?;
+    let ty = pool
+        .pointer(&format!("/relationships/{rel}/data/type"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    included(included_list, ty, id)
+}
+
+fn attr_str<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    v.pointer(&format!("/attributes/{key}"))
+        .and_then(Value::as_str)
+}
+
+fn attr_f64(v: &Value, key: &str) -> Option<f64> {
+    v.pointer(&format!("/attributes/{key}")).and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    })
+}
+
+fn valid_icon_url(u: &str) -> bool {
+    (u.starts_with("https://") || u.starts_with("http://")) && u.len() <= 2048
+}
+
+/// Normalizes a CoinGecko JSON:API search response into mint-deduped
+/// candidates. Pure function — unit-testable without HTTP.
+///
+/// - `data` missing/not an array → INVALID_PROVIDER_RESPONSE.
+/// - `data: []` → Ok(empty) — honest empty result, distinct from malformed.
+/// - Pools missing token relationships or invalid mints are skipped.
+/// - Both `base_token` and `quote_token` relationships are considered;
+///   each yields a candidate when its mint validates.
+pub fn normalize_search_response(body: &Value) -> Result<Vec<TokenSearchCandidate>, AppError> {
+    let data = body.get("data").and_then(Value::as_array).ok_or_else(|| {
+        AppError::InvalidProviderResponse("CoinGecko response missing `data` array.".to_string())
+    })?;
+
+    let included_list = body
+        .get("included")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    // mint -> candidate (dedupe; pools accumulate in provider order)
+    let mut by_mint: Vec<TokenSearchCandidate> = Vec::new();
+    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+
+    for pool in data {
+        let pool_address = attr_str(pool, "address").map(str::to_string);
+        let dex_id = relationship(pool, &included_list, "dex")
+            .and_then(|d| attr_str(d, "name").map(str::to_string))
+            .or_else(|| {
+                pool.pointer("/relationships/dex/data/id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            });
+        let liquidity = attr_f64(pool, "liquidity_usd").or_else(|| attr_f64(pool, "volume_usd"));
+        let search_pool = SearchPool {
+            pool_address,
+            dex_id,
+            liquidity_usd: liquidity,
+        };
+
+        for rel in ["base_token", "quote_token"] {
+            let Some(token_res) = relationship(pool, &included_list, rel) else {
+                continue;
+            };
+            if token_res.get("type").and_then(Value::as_str) != Some("token") {
+                continue;
+            }
+            let Some(mint) = attr_str(token_res, "address") else {
+                continue;
+            };
+            if !is_solana_mint_address(mint) {
+                continue;
+            }
+            let mint = mint.to_string();
+
+            let pos = match index.get(&mint) {
+                Some(&i) => i,
+                None => {
+                    let icon = attr_str(token_res, "image_url")
+                        .or_else(|| attr_str(token_res, "icon_url"))
+                        .filter(|u| valid_icon_url(u))
+                        .map(str::to_string);
+                    let cand = TokenSearchCandidate {
+                        mint: mint.clone(),
+                        name: attr_str(token_res, "name").map(str::to_string),
+                        symbol: attr_str(token_res, "symbol").map(str::to_string),
+                        network: "solana".to_string(),
+                        pools: Vec::new(),
+                        icon_url: icon,
+                        source: "coingecko".to_string(),
+                        quality: "estimated".to_string(),
+                    };
+                    index.insert(mint.clone(), by_mint.len());
+                    by_mint.push(cand);
+                    by_mint.len() - 1
+                }
+            };
+            // Attach this pool to the candidate (dedup identical pools too).
+            let existing = &by_mint[pos];
+            let dup = existing.pools.iter().any(|p| {
+                p.pool_address == search_pool.pool_address && p.dex_id == search_pool.dex_id
+            });
+            if !dup {
+                by_mint[pos].pools.push(search_pool.clone());
+            }
+        }
+    }
+
+    Ok(by_mint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const MINT_A: &str = "So11111111111111111111111111111111111111112";
+    const MINT_B: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+    fn sample_body() -> Value {
+        json!({
+            "data": [
+                {
+                    "type": "pool", "id": "pool-1",
+                    "attributes": { "address": "PoolAddr1111111111111111111111111111111", "liquidity_usd": 1_500_000.0 },
+                    "relationships": {
+                        "base_token": { "data": { "type": "token", "id": "tok-a" } },
+                        "quote_token": { "data": { "type": "token", "id": "tok-b" } },
+                        "dex": { "data": { "type": "dex", "id": "dex-1" } }
+                    }
+                },
+                {
+                    "type": "pool", "id": "pool-2",
+                    "attributes": { "address": "PoolAddr2222222222222222222222222222222" },
+                    "relationships": {
+                        "base_token": { "data": { "type": "token", "id": "tok-a" } },
+                        "dex": { "data": { "type": "dex", "id": "dex-2" } }
+                    }
+                }
+            ],
+            "included": [
+                { "type": "token", "id": "tok-a",
+                  "attributes": { "name": "Wrapped SOL", "symbol": "SOL", "address": MINT_A,
+                                  "image_url": "https://example.com/sol.png" } },
+                { "type": "token", "id": "tok-b",
+                  "attributes": { "name": "USD Coin", "symbol": "USDC", "address": MINT_B } },
+                { "type": "dex", "id": "dex-1", "attributes": { "name": "Raydium" } },
+                { "type": "dex", "id": "dex-2", "attributes": { "name": "Orca" } }
+            ]
+        })
+    }
+
+    #[test]
+    fn dedupes_by_mint_and_merges_pools() {
+        let results = normalize_search_response(&sample_body()).unwrap();
+        // tok-a appears in pool-1 (base) and pool-2 (base) → 1 candidate, 2 pools.
+        // tok-b appears once as quote → 1 candidate, 1 pool.
+        assert_eq!(results.len(), 2);
+        let sol = results.iter().find(|r| r.mint == MINT_A).unwrap();
+        assert_eq!(sol.pools.len(), 2);
+        assert_eq!(sol.pools[0].dex_id.as_deref(), Some("Raydium"));
+        assert_eq!(sol.pools[0].liquidity_usd, Some(1_500_000.0));
+        assert_eq!(sol.name.as_deref(), Some("Wrapped SOL"));
+        assert_eq!(sol.quality, "estimated");
+        assert_eq!(sol.network, "solana");
+    }
+
+    #[test]
+    fn empty_data_is_ok_empty_not_error() {
+        let results = normalize_search_response(&json!({ "data": [] })).unwrap();
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn missing_data_array_is_invalid_response() {
+        assert!(normalize_search_response(&json!({})).is_err());
+        assert!(normalize_search_response(&json!({ "data": {} })).is_err());
+    }
+
+    #[test]
+    fn skips_invalid_mint_and_missing_relationship() {
+        let body = json!({
+            "data": [
+                { "type": "pool", "id": "p1", "attributes": {},
+                  "relationships": { "base_token": { "data": { "type": "token", "id": "bad" } } } },
+                { "type": "pool", "id": "p2", "attributes": {}, "relationships": {} }
+            ],
+            "included": [
+                { "type": "token", "id": "bad",
+                  "attributes": { "address": "not-a-mint", "name": "X", "symbol": "X" } }
+            ]
+        });
+        let results = normalize_search_response(&body).unwrap();
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn rejects_non_http_icon_urls() {
+        let body = json!({
+            "data": [{ "type": "pool", "id": "p", "attributes": {},
+                "relationships": { "base_token": { "data": { "type": "token", "id": "t" } } } }],
+            "included": [{ "type": "token", "id": "t",
+                "attributes": { "address": MINT_A, "image_url": "javascript:alert(1)" } }]
+        });
+        let results = normalize_search_response(&body).unwrap();
+        assert_eq!(results[0].icon_url, None);
+    }
+}

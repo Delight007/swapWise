@@ -1,0 +1,24 @@
+{
+  "query": "wrapped sol",
+  "resultCount": 1,
+  "results": [
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "name": "Wrapped SOL",
+      "symbol": "SOL",
+      "network": "solana",
+      "pools": [
+        {
+          "poolAddress": "PoolAddr1111111111111111111111111111111",
+          "dexId": "Raydium",
+          "liquidityUsd": 1000.0
+        }
+      ],
+      "iconUrl": null,
+      "source": "coingecko",
+      "quality": "estimated"
+    }
+  ],
+  "source": "coingecko",
+  "observedAt": "2026-12-09T00:00:00Z"
+}

@@ -113,3 +113,24 @@ describe("token identity fixtures", () => {
     expect(tokenMissing.quality).toBe("verified");
   });
 });
+
+import type { TokenSearchResponse } from "../src/index";
+import searchResults from "../fixtures/token.search.results.json" with { type: "json" };
+import searchEmpty from "../fixtures/token.search.empty.json" with { type: "json" };
+
+describe("token search fixtures", () => {
+  it("results fixture satisfies TokenSearchResponse", () => {
+    expect(searchResults as TokenSearchResponse satisfies TokenSearchResponse).toBeTruthy();
+    expect(searchResults.results[0]!.quality).toBe("estimated");
+    expect(searchResults.results[0]!.network).toBe("solana");
+    expect(typeof searchResults.results[0]!.mint).toBe("string");
+    expect(searchResults.results[0]!.pools[0]!.poolAddress).not.toBe(
+      searchResults.results[0]!.mint,
+    );
+  });
+  it("empty fixture is honest empty", () => {
+    expect(searchEmpty as TokenSearchResponse satisfies TokenSearchResponse).toBeTruthy();
+    expect(searchEmpty.resultCount).toBe(0);
+    expect(searchEmpty.results).toEqual([]);
+  });
+});

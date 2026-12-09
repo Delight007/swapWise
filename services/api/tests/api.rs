@@ -20,6 +20,8 @@ fn test_config() -> AppConfig {
         database_url: None,
         request_timeout_ms: 30_000,
         solana_rpc_url: None,
+        coingecko_demo_api_key: None,
+        coingecko_base_url: "https://api.coingecko.com/api/v3".to_string(),
     }
 }
 
@@ -28,6 +30,7 @@ fn state_without_db() -> AppState {
         config: test_config(),
         db: None,
         solana_rpc: None,
+        coingecko: None,
     }
 }
 
@@ -82,6 +85,7 @@ async fn ready_with_unreachable_database_returns_503_envelope() {
         config: test_config(),
         db: Some(pool),
         solana_rpc: None,
+        coingecko: None,
     };
     let (status, headers, json) = request("GET", "/ready", None, state).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -254,6 +258,7 @@ fn state_with_rpc(url: String) -> AppState {
         config: test_config(),
         db: None,
         solana_rpc: Some(swapwise_api::providers::solana_rpc::SolanaRpc::new(url)),
+        coingecko: None,
     }
 }
 
@@ -396,19 +401,16 @@ async fn identity_token_2022_mint() {
 
 /// Mock RPC returning a raw response (status + body) for error-path tests.
 async fn mock_rpc_raw(status: u16, body: String) -> String {
-    let app = axum::Router::new().route(
-        "/",
-        axum::routing::post(move || {
-            let body = body.clone();
-            async move {
-                (
-                    axum::http::StatusCode::from_u16(status).unwrap(),
-                    [(axum::http::header::CONTENT_TYPE, "application/json")],
-                    body,
-                )
-            }
-        }),
-    );
+    let app = axum::Router::new().fallback(move || {
+        let body = body.clone();
+        async move {
+            (
+                axum::http::StatusCode::from_u16(status).unwrap(),
+                [(axum::http::header::CONTENT_TYPE, "application/json")],
+                body,
+            )
+        }
+    });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -482,4 +484,120 @@ async fn identity_rpc_unexpected_shape_is_safe() {
     // Value exists but isn't an account object → not-a-token-mint, never a panic.
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json["classification"], "not-a-token-mint");
+}
+
+/* ---------- Token search (Task 3.3) ---------- */
+
+fn state_with_coingecko(url: String) -> AppState {
+    AppState {
+        config: test_config(),
+        db: None,
+        solana_rpc: None,
+        coingecko: Some(swapwise_api::providers::coingecko::CoinGeckoClient::new(
+            url, "test-key",
+        )),
+    }
+}
+
+const CG_BODY: &str = r#"{
+  "data": [{
+    "type": "pool", "id": "p1",
+    "attributes": { "address": "PoolAddr1111111111111111111111111111111", "liquidity_usd": 1000.0 },
+    "relationships": {
+      "base_token": { "data": { "type": "token", "id": "t1" } },
+      "dex": { "data": { "type": "dex", "id": "d1" } }
+    }
+  }],
+  "included": [
+    { "type": "token", "id": "t1", "attributes": { "name": "Wrapped SOL", "symbol": "SOL",
+      "address": "So11111111111111111111111111111111111111112" } },
+    { "type": "dex", "id": "d1", "attributes": { "name": "Raydium" } }
+  ]
+}"#;
+
+#[tokio::test]
+async fn search_requires_query() {
+    let (status, _, json) = request("GET", "/api/v1/tokens/search", None, state_without_db()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
+}
+
+#[tokio::test]
+async fn search_unconfigured_returns_provider_unavailable() {
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/search?q=sol",
+        None,
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(json["error"]["code"], "PROVIDER_UNAVAILABLE");
+}
+
+#[tokio::test]
+async fn search_returns_normalized_candidates() {
+    let url = mock_rpc_raw(200, CG_BODY.to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/search?q=wrapped%20sol",
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["resultCount"], 1);
+    assert_eq!(
+        json["results"][0]["mint"],
+        "So11111111111111111111111111111111111111112"
+    );
+    assert_eq!(json["results"][0]["symbol"], "SOL");
+    assert_eq!(json["results"][0]["network"], "solana");
+    assert_eq!(json["results"][0]["quality"], "estimated");
+    assert_eq!(json["results"][0]["pools"][0]["dexId"], "Raydium");
+    assert_eq!(json["results"][0]["pools"][0]["liquidityUsd"], 1000.0);
+    assert!(json["observedAt"].is_string());
+}
+
+#[tokio::test]
+async fn search_empty_results_is_200() {
+    let url = mock_rpc_raw(200, r#"{"data": []}"#.to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/search?q=zzz",
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["resultCount"], 0);
+    assert_eq!(json["results"].as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn search_rate_limited_maps_to_429_code() {
+    let url = mock_rpc_raw(429, "{}".to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/search?q=sol",
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(json["error"]["code"], "PROVIDER_RATE_LIMITED");
+    assert!(status.is_client_error() || status.is_server_error());
+}
+
+#[tokio::test]
+async fn search_malformed_provider_body_is_invalid_response() {
+    let url = mock_rpc_raw(200, "garbage".to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/search?q=sol",
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(json["error"]["code"], "INVALID_PROVIDER_RESPONSE");
 }

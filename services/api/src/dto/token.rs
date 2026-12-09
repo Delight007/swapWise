@@ -180,3 +180,43 @@ mod tests {
         );
     }
 }
+
+/// One liquidity pool where a candidate mint was discovered.
+/// `pool_address` is the pool account — NEVER the token mint.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchPool {
+    pub pool_address: Option<String>,
+    pub dex_id: Option<String>,
+    /// Pool-level liquidity in USD, only when the provider reports it.
+    pub liquidity_usd: Option<f64>,
+}
+
+/// A mint-deduped token candidate from provider search.
+/// Candidates are NOT verified — `quality` is always "estimated".
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenSearchCandidate {
+    /// Solana mint address (validated base58, 32 bytes).
+    pub mint: String,
+    pub name: Option<String>,
+    pub symbol: Option<String>,
+    /// Network where the token was discovered.
+    pub network: String,
+    /// Pools where this mint appeared, in provider order.
+    pub pools: Vec<SearchPool>,
+    pub icon_url: Option<String>,
+    pub source: String,
+    pub quality: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenSearchResponse {
+    pub query: String,
+    pub result_count: usize,
+    pub results: Vec<TokenSearchCandidate>,
+    pub source: &'static str,
+    /// Response-level freshness — single timestamp for the whole result set.
+    pub observed_at: String,
+}

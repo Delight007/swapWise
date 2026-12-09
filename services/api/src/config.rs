@@ -18,6 +18,11 @@ pub struct AppConfig {
     /// Read from `SOLANA_RPC_HTTP_URL`; may contain an embedded API key —
     /// never log this value.
     pub solana_rpc_url: Option<String>,
+    /// CoinGecko Demo API key for onchain endpoints (search, pools, OHLCV).
+    /// Sent as `x-cg-demo-api-key` header — backend only, never logged.
+    pub coingecko_demo_api_key: Option<String>,
+    /// CoinGecko API base URL (default https://api.coingecko.com/api/v3).
+    pub coingecko_base_url: String,
 }
 
 impl AppConfig {
@@ -54,6 +59,15 @@ impl AppConfig {
                 .ok()
                 .map(|u| u.trim().to_string())
                 .filter(|u| !u.is_empty()),
+            coingecko_demo_api_key: env::var("COINGECKO_DEMO_API_KEY")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty()),
+            coingecko_base_url: env::var("COINGECKO_BASE_URL")
+                .ok()
+                .map(|u| u.trim().to_string())
+                .filter(|u| !u.is_empty())
+                .unwrap_or_else(|| "https://api.coingecko.com/api/v3".to_string()),
         })
     }
 }

@@ -218,3 +218,34 @@ export interface TokenIdentityResponse {
   observedAt: Timestamp;
   quality: DataQualityStatus;
 }
+
+// ---------------------------------------------------------------------------
+// Token search — GET /api/v1/tokens/search (Phase 3.3)
+// Candidates only — NOT verified identities. Page 1, ≤20 pools, not exhaustive.
+// ---------------------------------------------------------------------------
+
+export interface SearchPool {
+  /** Pool account address — never the token mint. */
+  poolAddress: string | null;
+  dexId: string | null;
+  liquidityUsd: number | null;
+}
+
+export interface TokenSearchCandidate {
+  mint: MintAddress;
+  name: string | null;
+  symbol: string | null;
+  network: "solana";
+  pools: SearchPool[];
+  iconUrl: string | null;
+  source: "coingecko";
+  quality: "estimated";
+}
+
+export interface TokenSearchResponse {
+  query: string;
+  resultCount: number;
+  results: TokenSearchCandidate[];
+  source: "coingecko";
+  observedAt: Timestamp;
+}
