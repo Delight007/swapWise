@@ -93,3 +93,90 @@ impl TokenIdentityResponse {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::providers::solana_rpc::MintInfo;
+    use serde_json::{json, Value};
+
+    fn masked(v: Value) -> Value {
+        let mut v = v;
+        if let Some(obj) = v.as_object_mut() {
+            obj.insert("observedAt".to_string(), json!("<normalized>"));
+        }
+        v
+    }
+
+    fn fixture(name: &str) -> Value {
+        let path = format!(
+            "{}/../../packages/api-contracts/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let raw = std::fs::read_to_string(&path).expect("fixture must exist");
+        masked(serde_json::from_str(&raw).unwrap())
+    }
+
+    #[test]
+    fn spl_mint_matches_fixture() {
+        let dto = TokenIdentityResponse::mint(
+            "So11111111111111111111111111111111111111112",
+            "spl-token",
+            MintClassification::SplTokenMint,
+            Some("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA".to_string()),
+            MintInfo {
+                decimals: Some(9),
+                supply: Some("1000000000000000".to_string()),
+                mint_authority: Some("11111111111111111111111111111111".to_string()),
+                freeze_authority: None,
+                is_initialized: Some(true),
+            },
+        );
+        assert_eq!(
+            masked(serde_json::to_value(&dto).unwrap()),
+            fixture("token.identity.spl-mint.json")
+        );
+    }
+
+    #[test]
+    fn token2022_mint_matches_fixture() {
+        let dto = TokenIdentityResponse::mint(
+            "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "token-2022",
+            MintClassification::Token2022Mint,
+            Some("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb".to_string()),
+            MintInfo {
+                decimals: Some(6),
+                supply: Some("5000000000000".to_string()),
+                mint_authority: None,
+                freeze_authority: Some("11111111111111111111111111111111".to_string()),
+                is_initialized: Some(true),
+            },
+        );
+        assert_eq!(
+            masked(serde_json::to_value(&dto).unwrap()),
+            fixture("token.identity.token-2022-mint.json")
+        );
+    }
+
+    #[test]
+    fn missing_matches_fixture() {
+        let dto = TokenIdentityResponse::missing("So11111111111111111111111111111111111111112");
+        assert_eq!(
+            masked(serde_json::to_value(&dto).unwrap()),
+            fixture("token.identity.missing.json")
+        );
+    }
+
+    #[test]
+    fn not_a_mint_matches_fixture() {
+        let dto = TokenIdentityResponse::not_a_mint(
+            "So11111111111111111111111111111111111111112",
+            Some("11111111111111111111111111111111".to_string()),
+        );
+        assert_eq!(
+            masked(serde_json::to_value(&dto).unwrap()),
+            fixture("token.identity.not-a-mint.json")
+        );
+    }
+}

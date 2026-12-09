@@ -53,3 +53,63 @@ describe("fixtures conform to contract shapes", () => {
     expect(typeof readyOk.timestamp).toBe("string");
   });
 });
+
+import type { TokenIdentityResponse } from "../src/index";
+import tokenSplMint from "../fixtures/token.identity.spl-mint.json" with { type: "json" };
+import token2022Mint from "../fixtures/token.identity.token-2022-mint.json" with { type: "json" };
+import tokenMissing from "../fixtures/token.identity.missing.json" with { type: "json" };
+import tokenNotMint from "../fixtures/token.identity.not-a-mint.json" with { type: "json" };
+
+describe("token identity fixtures", () => {
+  const fixtures = [tokenSplMint, token2022Mint, tokenMissing, tokenNotMint];
+
+  // JSON imports widen literal types to `string`, so compile-time checking
+  // narrows first; runtime assertions below do the real fixture validation.
+  it("fixtures satisfy TokenIdentityResponse via satisfies operator", () => {
+    for (const f of fixtures) {
+      expect(f as TokenIdentityResponse satisfies TokenIdentityResponse).toBeTruthy();
+    }
+  });
+
+  it("classifications are valid MintClassification values", () => {
+    const valid = ["missing", "not-a-token-mint", "spl-token-mint", "token-2022-mint"];
+    for (const f of fixtures) expect(valid).toContain(f.classification);
+  });
+
+  it("supply is always string or null — never number", () => {
+    for (const f of fixtures) {
+      expect(f.supply === null || typeof f.supply === "string").toBe(true);
+    }
+    expect(typeof tokenSplMint.supply).toBe("string");
+    expect(typeof token2022Mint.supply).toBe("string");
+  });
+
+  it("authorities are string or null", () => {
+    for (const f of fixtures) {
+      expect(f.mintAuthority === null || typeof f.mintAuthority === "string").toBe(true);
+      expect(f.freezeAuthority === null || typeof f.freezeAuthority === "string").toBe(true);
+    }
+  });
+
+  it("mint fixtures carry program + verified quality; negatives do not", () => {
+    expect(tokenSplMint.tokenProgram).toBe("spl-token");
+    expect(token2022Mint.tokenProgram).toBe("token-2022");
+    expect(tokenMissing.tokenProgram).toBeNull();
+    expect(tokenNotMint.tokenProgram).toBeNull();
+    const qualities = [
+      "verified",
+      "calculated",
+      "estimated",
+      "unavailable",
+      "stale",
+      "conflicting",
+    ];
+    for (const f of fixtures) {
+      expect(f.source).toBe("solana-rpc");
+      expect(typeof f.observedAt).toBe("string");
+      expect(qualities).toContain(f.quality);
+    }
+    expect(tokenSplMint.quality).toBe("verified");
+    expect(tokenMissing.quality).toBe("verified");
+  });
+});

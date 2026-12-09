@@ -189,3 +189,32 @@ export interface QuoteResponse {
   quotedAt: Timestamp;
   provenance: Provenance;
 }
+
+// ---------------------------------------------------------------------------
+// Token identity — GET /api/v1/tokens/{mint}/identity (Phase 3)
+// Mirrors services/api/src/dto/token.rs exactly.
+// ---------------------------------------------------------------------------
+
+/** What the chain contains at a mint address. */
+export type MintClassification =
+  "missing" | "not-a-token-mint" | "spl-token-mint" | "token-2022-mint";
+
+export type TokenProgram = "spl-token" | "token-2022";
+
+export interface TokenIdentityResponse {
+  mint: MintAddress;
+  classification: MintClassification;
+  /** Present only for supported token mints. */
+  tokenProgram: TokenProgram | null;
+  decimals: number | null;
+  /** Raw supply in base units as a decimal string — never a number. */
+  supply: RawAmount | null;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  isInitialized: boolean | null;
+  /** The account's actual owner program id. */
+  ownerProgram: string | null;
+  source: string;
+  observedAt: Timestamp;
+  quality: DataQualityStatus;
+}

@@ -1,0 +1,14 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "classification": "spl-token-mint",
+  "tokenProgram": "spl-token",
+  "decimals": 9,
+  "supply": "1000000000000000",
+  "mintAuthority": "11111111111111111111111111111111",
+  "freezeAuthority": null,
+  "isInitialized": true,
+  "ownerProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "source": "solana-rpc",
+  "observedAt": "2026-12-09T00:00:00Z",
+  "quality": "verified"
+}

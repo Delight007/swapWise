@@ -1,0 +1,14 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "classification": "missing",
+  "tokenProgram": null,
+  "decimals": null,
+  "supply": null,
+  "mintAuthority": null,
+  "freezeAuthority": null,
+  "isInitialized": null,
+  "ownerProgram": null,
+  "source": "solana-rpc",
+  "observedAt": "2026-12-09T00:00:00Z",
+  "quality": "verified"
+}
