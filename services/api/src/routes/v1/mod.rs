@@ -1,3 +1,5 @@
+pub mod tokens;
+
 use axum::routing::{get, post};
 use axum::Router;
 use serde_json::{json, Value};
@@ -12,6 +14,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/ping", post(ping))
         .route("/health", get(api_health))
+        .merge(tokens::router())
 }
 
 /// Minimal smoke endpoint used to exercise the request pipeline

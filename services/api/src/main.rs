@@ -55,6 +55,10 @@ async fn main() -> anyhow::Result<()> {
     let app_state = AppState {
         config: config.clone(),
         db: pool.clone(),
+        solana_rpc: config
+            .solana_rpc_url
+            .as_ref()
+            .map(|url| swapwise_api::providers::solana_rpc::SolanaRpc::new(url.clone())),
     };
     let app = app::build_router(app_state);
 

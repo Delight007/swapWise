@@ -13,6 +13,11 @@ pub struct AppConfig {
     pub database_url: Option<String>,
     /// Global request timeout in milliseconds (default 30s).
     pub request_timeout_ms: u64,
+    /// Solana JSON-RPC endpoint (Helius, public RPC, etc.). Optional —
+    /// on-chain endpoints report PROVIDER_UNAVAILABLE when unset.
+    /// Read from `SOLANA_RPC_HTTP_URL`; may contain an embedded API key —
+    /// never log this value.
+    pub solana_rpc_url: Option<String>,
 }
 
 impl AppConfig {
@@ -45,6 +50,10 @@ impl AppConfig {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(30_000),
+            solana_rpc_url: env::var("SOLANA_RPC_HTTP_URL")
+                .ok()
+                .map(|u| u.trim().to_string())
+                .filter(|u| !u.is_empty()),
         })
     }
 }

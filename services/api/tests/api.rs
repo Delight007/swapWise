@@ -19,6 +19,7 @@ fn test_config() -> AppConfig {
         cors_allowed_origins: vec!["http://localhost:3000".to_string()],
         database_url: None,
         request_timeout_ms: 30_000,
+        solana_rpc_url: None,
     }
 }
 
@@ -26,6 +27,7 @@ fn state_without_db() -> AppState {
     AppState {
         config: test_config(),
         db: None,
+        solana_rpc: None,
     }
 }
 
@@ -79,6 +81,7 @@ async fn ready_with_unreachable_database_returns_503_envelope() {
     let state = AppState {
         config: test_config(),
         db: Some(pool),
+        solana_rpc: None,
     };
     let (status, headers, json) = request("GET", "/ready", None, state).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -217,4 +220,176 @@ async fn security_headers_present_on_success_and_error() {
         );
         assert!(response.headers().contains_key(header::CACHE_CONTROL));
     }
+}
+
+/* ---------- Token identity (Task 3.1) ---------- */
+
+/// Spins up a mock Solana JSON-RPC server on an ephemeral port returning the
+/// given canned `result.value` (or a JSON-RPC error when `rpc_error` is set).
+/// Returns the base URL to hand to `SolanaRpc::new`.
+async fn mock_rpc_server(value: serde_json::Value) -> String {
+    let app = axum::Router::new().route(
+        "/",
+        axum::routing::post(move || {
+            let value = value.clone();
+            async move {
+                axum::Json(serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": { "context": { "slot": 1 }, "value": value }
+                }))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    format!("http://{addr}")
+}
+
+fn state_with_rpc(url: String) -> AppState {
+    AppState {
+        config: test_config(),
+        db: None,
+        solana_rpc: Some(swapwise_api::providers::solana_rpc::SolanaRpc::new(url)),
+    }
+}
+
+const WSOL: &str = "So11111111111111111111111111111111111111112";
+
+#[tokio::test]
+async fn identity_rejects_invalid_mint_before_rpc() {
+    // No RPC configured at all — validation must fire first.
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/not-a-mint/identity",
+        None,
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
+}
+
+#[tokio::test]
+async fn identity_without_rpc_config_returns_provider_unavailable() {
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(json["error"]["code"], "PROVIDER_UNAVAILABLE");
+}
+
+#[tokio::test]
+async fn identity_missing_account_is_structured_negative() {
+    let url = mock_rpc_server(serde_json::Value::Null).await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["classification"], "missing");
+    assert_eq!(json["quality"], "verified");
+    assert_eq!(json["source"], "solana-rpc");
+    assert!(json["observedAt"].is_string());
+}
+
+#[tokio::test]
+async fn identity_non_token_account() {
+    let url = mock_rpc_server(serde_json::json!({
+        "owner": "11111111111111111111111111111111",
+        "lamports": 1000,
+        "data": { "program": "system", "parsed": { "type": "account" } }
+    }))
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["classification"], "not-a-token-mint");
+    assert_eq!(json["tokenProgram"], serde_json::Value::Null);
+}
+
+#[tokio::test]
+async fn identity_spl_token_mint() {
+    let url = mock_rpc_server(serde_json::json!({
+        "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "lamports": 1461600,
+        "data": {
+            "program": "spl-token",
+            "parsed": {
+                "type": "mint",
+                "info": {
+                    "decimals": 9,
+                    "supply": "1000000000000000",
+                    "mintAuthority": "11111111111111111111111111111111",
+                    "freezeAuthority": null,
+                    "isInitialized": true
+                }
+            }
+        }
+    }))
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["classification"], "spl-token-mint");
+    assert_eq!(json["tokenProgram"], "spl-token");
+    assert_eq!(json["decimals"], 9);
+    assert_eq!(json["supply"], "1000000000000000");
+    assert_eq!(json["freezeAuthority"], serde_json::Value::Null);
+    assert_eq!(json["isInitialized"], true);
+    assert_eq!(json["quality"], "verified");
+}
+
+#[tokio::test]
+async fn identity_token_2022_mint() {
+    let url = mock_rpc_server(serde_json::json!({
+        "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "lamports": 1461600,
+        "data": {
+            "program": "spl-token-2022",
+            "parsed": {
+                "type": "mint",
+                "info": {
+                    "decimals": 6,
+                    "supply": "5000000000000",
+                    "mintAuthority": null,
+                    "freezeAuthority": "11111111111111111111111111111111",
+                    "isInitialized": true
+                }
+            }
+        }
+    }))
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/identity"),
+        None,
+        state_with_rpc(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["classification"], "token-2022-mint");
+    assert_eq!(json["tokenProgram"], "token-2022");
+    assert_eq!(json["mintAuthority"], serde_json::Value::Null);
+    assert_eq!(json["freezeAuthority"], "11111111111111111111111111111111");
 }

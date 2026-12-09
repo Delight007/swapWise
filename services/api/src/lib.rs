@@ -5,6 +5,7 @@ pub mod dto;
 pub mod errors;
 pub mod extractors;
 pub mod middleware;
+pub mod providers;
 pub mod routes;
 pub mod state;
 pub mod utils;
