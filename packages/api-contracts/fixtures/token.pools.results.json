@@ -1,0 +1,20 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "pools": [
+    {
+      "poolAddress": "PoolA111111111111111111111111111111111",
+      "name": "Deep",
+      "dexId": "Orca",
+      "liquidityUsd": 250000.0
+    },
+    {
+      "poolAddress": "PoolB222222222222222222222222222222222",
+      "name": null,
+      "dexId": "Raydium",
+      "liquidityUsd": null
+    }
+  ],
+  "defaultPoolAddress": "PoolA111111111111111111111111111111111",
+  "source": "coingecko",
+  "observedAt": "2026-12-10T00:00:00Z"
+}

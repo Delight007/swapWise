@@ -134,3 +134,17 @@ describe("token search fixtures", () => {
     expect(searchEmpty.results).toEqual([]);
   });
 });
+
+import type { TokenPoolsResponse } from "../src/index";
+import poolsResults from "../fixtures/token.pools.results.json" with { type: "json" };
+import poolsEmpty from "../fixtures/token.pools.empty.json" with { type: "json" };
+
+describe("token pools fixtures", () => {
+  it("results fixture satisfies TokenPoolsResponse", () => {
+    expect(poolsResults as TokenPoolsResponse satisfies TokenPoolsResponse).toBeTruthy();
+    expect(poolsResults.pools[0]!.liquidityUsd).toBe(250000);
+    expect(poolsResults.defaultPoolAddress).toBe(poolsResults.pools[0]!.poolAddress);
+    expect(poolsEmpty.pools).toEqual([]);
+    expect(poolsEmpty.defaultPoolAddress).toBeNull();
+  });
+});

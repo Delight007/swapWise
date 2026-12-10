@@ -1,12 +1,18 @@
 "use client";
-import { useState } from "react";
-import { Search, Flame, Coins, Globe2, type LucideIcon } from "lucide-react";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { Flame, Coins, Globe2, type LucideIcon } from "lucide-react";
 import { Workspace, PageHeading } from "@/components/workspace";
 import { Card } from "@/components/ui";
+import { TokenSearch } from "@/components/token-search";
 const categories = ["DeFi", "Meme", "AI", "Gaming", "Social"];
+
+function SearchSection() {
+  const params = useSearchParams();
+  return <TokenSearch initialQuery={params.get("q") ?? ""} />;
+}
+
 export default function Investigate() {
-  const [q, setQ] = useState("");
-  const [error, setError] = useState("");
   return (
     <Workspace>
       <PageHeading
@@ -20,29 +26,11 @@ export default function Investigate() {
           <p className="mt-2 text-xs text-slate-500">
             Search by token name, symbol or Solana mint address.
           </p>
-          <form
-            className="mt-5 flex gap-2 rounded-xl border border-blue-100 bg-white p-1.5 shadow-sm"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (q.trim())
-                setError("Search API is not connected yet. No token results have been fabricated.");
-            }}
-          >
-            <Search className="ml-2 mt-2 text-slate-400" size={17} />
-            <input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setError("");
-              }}
-              className="min-w-0 flex-1 px-2 py-2 text-xs outline-none"
-              placeholder="Search by token name or mint address..."
-            />
-            <button className="btn btn-primary !rounded-lg !px-4 !py-2">
-              <Search size={15} />
-            </button>
-          </form>
-          {error && <p className="mt-2 text-xs text-amber-700">{error}</p>}
+          <div className="mt-5">
+            <Suspense fallback={null}>
+              <SearchSection />
+            </Suspense>
+          </div>
         </div>
         <div className="absolute -right-5 -top-12 hidden h-64 w-64 rounded-full border-[30px] border-blue-200/50 md:block" />
         <div className="absolute right-16 top-16 hidden h-24 w-24 rounded-3xl bg-gradient-to-br from-cyan-300 to-indigo-500 opacity-70 shadow-xl rotate-12 md:block" />
@@ -87,7 +75,8 @@ export default function Investigate() {
         </div>
       </div>
       <p className="mt-5 text-[10px] text-slate-400">
-        Token discovery is a UI preview. Live token search will be connected to the backend API.
+        Search results are candidates — identity is verified on-chain before any investigation.
+        Trending tokens require live provider data.
       </p>
     </Workspace>
   );

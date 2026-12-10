@@ -601,3 +601,70 @@ async fn search_malformed_provider_body_is_invalid_response() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(json["error"]["code"], "INVALID_PROVIDER_RESPONSE");
 }
+
+/* ---------- Token pools (Task 3.4) ---------- */
+
+const CG_POOLS_BODY: &str = r#"{
+  "data": [
+    { "type": "pool", "id": "p1", "attributes": { "address": "PoolA111111111111111111111111111111111", "reserve_in_usd": 250000.0, "name": "Deep" },
+      "relationships": { "dex": { "data": { "type": "dex", "id": "d1" } } } },
+    { "type": "pool", "id": "p2", "attributes": { "address": "PoolB222222222222222222222222222222222" },
+      "relationships": { "dex": { "data": { "type": "dex", "id": "d2" } } } }
+  ],
+  "included": [
+    { "type": "dex", "id": "d1", "attributes": { "name": "Orca" } },
+    { "type": "dex", "id": "d2", "attributes": { "name": "Raydium" } }
+  ]
+}"#;
+
+#[tokio::test]
+async fn pools_sorted_with_liquidity_default() {
+    let url = mock_rpc_raw(200, CG_POOLS_BODY.to_string()).await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/pools"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        json["defaultPoolAddress"],
+        "PoolA111111111111111111111111111111111"
+    );
+    assert_eq!(json["pools"][0]["liquidityUsd"], 250000.0);
+    assert_eq!(json["pools"][0]["dexId"], "Orca");
+    assert_eq!(json["source"], "coingecko");
+}
+
+#[tokio::test]
+async fn pools_all_null_liquidity_has_no_default() {
+    let url = mock_rpc_raw(
+        200,
+        r#"{"data":[{"type":"pool","id":"p","attributes":{"address":"PoolX111111111111111111111111111111111"},"relationships":{}}]}"#
+            .to_string(),
+    )
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/pools"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["defaultPoolAddress"], serde_json::Value::Null);
+}
+
+#[tokio::test]
+async fn pools_invalid_mint_rejected() {
+    let (status, _, json) = request(
+        "GET",
+        "/api/v1/tokens/bad-mint/pools",
+        None,
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
+}

@@ -220,3 +220,31 @@ pub struct TokenSearchResponse {
     /// Response-level freshness — single timestamp for the whole result set.
     pub observed_at: String,
 }
+
+/// A liquidity pool for a token mint (provider-reported data only).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenPool {
+    /// On-chain pool account address.
+    pub pool_address: Option<String>,
+    pub name: Option<String>,
+    pub dex_id: Option<String>,
+    /// Provider-reported liquidity (CoinGecko `reserve_in_usd`).
+    /// NOT independently verified; null when unreported.
+    pub liquidity_usd: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenPoolsResponse {
+    pub mint: String,
+    pub pools: Vec<TokenPool>,
+    /// Highest-liquidity pool address — set ONLY when at least one pool has
+    /// reported liquidity. A liquidity-based default, NOT a safety
+    /// recommendation. Null when all liquidity is unreported → UI must
+    /// require explicit user selection.
+    pub default_pool_address: Option<String>,
+    pub source: &'static str,
+    /// Page-1 results only — not exhaustive.
+    pub observed_at: String,
+}

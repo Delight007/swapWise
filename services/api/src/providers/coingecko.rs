@@ -421,3 +421,158 @@ mod tests {
         assert_eq!(results[0].icon_url, None);
     }
 }
+
+/// Pool record returned by `GET /onchain/networks/solana/tokens/{mint}/pools`.
+impl CoinGeckoClient {
+    /// Fetches liquidity pools for a mint. Page 1 only.
+    /// `reserve_in_usd` maps to our `liquidityUsd` — provider-reported value,
+    /// NOT independently verified liquidity.
+    pub async fn token_pools(
+        &self,
+        mint: &str,
+    ) -> Result<Vec<crate::dto::token::TokenPool>, AppError> {
+        let url = format!(
+            "{}/onchain/networks/solana/tokens/{}/pools",
+            self.base_url.trim_end_matches('/'),
+            mint
+        );
+        let resp = self
+            .client
+            .get(&url)
+            .header("x-cg-demo-api-key", &self.api_key)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    AppError::ProviderTimeout("CoinGecko request timed out.".to_string())
+                } else {
+                    AppError::ProviderUnavailable("CoinGecko is unavailable.".to_string())
+                }
+            })?;
+        if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return Err(AppError::ProviderRateLimited(
+                "CoinGecko rate limit reached.".to_string(),
+            ));
+        }
+        if !resp.status().is_success() {
+            return Err(AppError::ProviderUnavailable(
+                "CoinGecko request failed.".to_string(),
+            ));
+        }
+        let body: Value = resp.json().await.map_err(|_| {
+            AppError::InvalidProviderResponse(
+                "CoinGecko returned a malformed response.".to_string(),
+            )
+        })?;
+        normalize_pools_response(&body)
+    }
+}
+
+/// Normalizes the pools JSON:API response. Sorts by reported liquidity
+/// descending, nulls last, stable by provider order. Pools without a valid
+/// address are skipped. Pure — unit-testable.
+pub fn normalize_pools_response(
+    body: &Value,
+) -> Result<Vec<crate::dto::token::TokenPool>, AppError> {
+    use crate::dto::token::TokenPool;
+    let data = body.get("data").and_then(Value::as_array).ok_or_else(|| {
+        AppError::InvalidProviderResponse(
+            "CoinGecko pools response missing `data` array.".to_string(),
+        )
+    })?;
+    let included_list = body
+        .get("included")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    let mut pools: Vec<TokenPool> = Vec::new();
+    for p in data {
+        // Pool address: prefer attributes.address (on-chain), fall back to id.
+        let pool_address = attr_str(p, "address")
+            .or_else(|| p.get("id").and_then(Value::as_str))
+            .map(str::to_string);
+        let Some(pool_address) = pool_address else {
+            continue;
+        };
+
+        let dex_id = relationship(p, &included_list, "dex")
+            .and_then(|d| attr_str(d, "name").map(str::to_string))
+            .or_else(|| {
+                p.pointer("/relationships/dex/data/id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            });
+        // reserve_in_usd is CoinGecko's reported pool liquidity — mapped
+        // verbatim; null preserved. Not independently verified.
+        let liquidity = attr_f64(p, "reserve_in_usd");
+
+        pools.push(TokenPool {
+            pool_address: Some(pool_address),
+            name: attr_str(p, "name").map(str::to_string),
+            dex_id,
+            liquidity_usd: liquidity,
+        });
+    }
+
+    // Descending liquidity, nulls last, stable (provider order preserved
+    // within equal keys via stable sort on index).
+    pools.sort_by(|a, b| match (a.liquidity_usd, b.liquidity_usd) {
+        (Some(x), Some(y)) => y.partial_cmp(&x).unwrap_or(std::cmp::Ordering::Equal),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    });
+    Ok(pools)
+}
+
+#[cfg(test)]
+mod pool_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn pools_body() -> Value {
+        json!({
+            "data": [
+                { "type": "pool", "id": "p-low", "attributes": { "address": "PoolLow11111111111111111111111111111111", "reserve_in_usd": 500.0 },
+                  "relationships": { "dex": { "data": { "type": "dex", "id": "d1" } } } },
+                { "type": "pool", "id": "p-high", "attributes": { "address": "PoolHigh1111111111111111111111111111111", "reserve_in_usd": 90000.0, "name": "Main Pool" },
+                  "relationships": { "dex": { "data": { "type": "dex", "id": "d2" } } } },
+                { "type": "pool", "id": "p-null", "attributes": { "address": "PoolNull1111111111111111111111111111111" },
+                  "relationships": {} }
+            ],
+            "included": [
+                { "type": "dex", "id": "d1", "attributes": { "name": "Orca" } },
+                { "type": "dex", "id": "d2", "attributes": { "name": "Raydium" } }
+            ]
+        })
+    }
+
+    #[test]
+    fn sorts_by_liquidity_desc_nulls_last() {
+        let pools = normalize_pools_response(&pools_body()).unwrap();
+        assert_eq!(pools.len(), 3);
+        assert_eq!(
+            pools[0].pool_address.as_deref(),
+            Some("PoolHigh1111111111111111111111111111111")
+        );
+        assert_eq!(pools[0].liquidity_usd, Some(90000.0));
+        assert_eq!(pools[0].dex_id.as_deref(), Some("Raydium"));
+        assert_eq!(pools[2].liquidity_usd, None);
+    }
+
+    #[test]
+    fn missing_data_is_invalid_response() {
+        assert!(normalize_pools_response(&json!({})).is_err());
+        assert!(normalize_pools_response(&json!({ "data": [] }))
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn pools_without_address_are_skipped() {
+        let body = json!({ "data": [{ "type": "pool", "attributes": {} }] });
+        // falls back to id — "p-noaddr" has no id either → skipped
+        assert!(normalize_pools_response(&body).unwrap().is_empty());
+    }
+}

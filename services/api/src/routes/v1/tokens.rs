@@ -5,7 +5,9 @@ use serde::Deserialize;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::dto::token::{MintClassification, TokenIdentityResponse, TokenSearchResponse};
+use crate::dto::token::{
+    MintClassification, TokenIdentityResponse, TokenPoolsResponse, TokenSearchResponse,
+};
 use crate::errors::{ApiResult, AppError};
 use crate::providers::solana_rpc::{parse_mint_info, AccountKind};
 use crate::state::AppState;
@@ -14,6 +16,7 @@ use crate::utils::validation::is_solana_mint_address;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/tokens/{mint}/identity", get(token_identity))
+        .route("/tokens/{mint}/pools", get(token_pools))
         .route("/tokens/search", get(token_search))
 }
 
@@ -108,4 +111,42 @@ async fn token_identity(
     };
 
     Ok(Json(response))
+}
+
+/// GET /api/v1/tokens/{mint}/pools
+///
+/// Liquidity pools for a mint via CoinGecko. Sorted by reported liquidity
+/// desc (nulls last). `defaultPoolAddress` is set only when ≥1 pool reports
+/// liquidity — a liquidity-based default, NOT a safety recommendation.
+/// Page 1 only; not exhaustive.
+async fn token_pools(
+    State(state): State<AppState>,
+    Path(mint): Path<String>,
+) -> ApiResult<Json<TokenPoolsResponse>> {
+    if !is_solana_mint_address(&mint) {
+        return Err(AppError::Validation(
+            "Invalid Solana mint address.".to_string(),
+        ));
+    }
+    let client = state
+        .coingecko
+        .as_ref()
+        .ok_or_else(|| AppError::ProviderUnavailable("CoinGecko is not configured.".to_string()))?;
+
+    let pools = client.token_pools(&mint).await?;
+    // Default = first pool WITH reported liquidity (list is liquidity-sorted).
+    let default_pool_address = pools
+        .iter()
+        .find(|p| p.liquidity_usd.is_some())
+        .and_then(|p| p.pool_address.clone());
+
+    Ok(Json(TokenPoolsResponse {
+        mint,
+        pools,
+        default_pool_address,
+        source: "coingecko",
+        observed_at: OffsetDateTime::now_utc()
+            .format(&Rfc3339)
+            .unwrap_or_default(),
+    }))
 }

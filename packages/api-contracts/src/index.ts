@@ -249,3 +249,25 @@ export interface TokenSearchResponse {
   source: "coingecko";
   observedAt: Timestamp;
 }
+
+// ---------------------------------------------------------------------------
+// Token pools — GET /api/v1/tokens/{mint}/pools (Phase 3.4)
+// ---------------------------------------------------------------------------
+
+export interface TokenPool {
+  poolAddress: string | null;
+  name: string | null;
+  dexId: string | null;
+  /** Provider-reported liquidity (CoinGecko reserve_in_usd). NOT verified. */
+  liquidityUsd: number | null;
+}
+
+export interface TokenPoolsResponse {
+  mint: MintAddress;
+  pools: TokenPool[];
+  /** Highest-liquidity pool — liquidity-based default, NOT a safety rec.
+   *  Null when no pool reports liquidity → require explicit selection. */
+  defaultPoolAddress: string | null;
+  source: string;
+  observedAt: Timestamp;
+}
