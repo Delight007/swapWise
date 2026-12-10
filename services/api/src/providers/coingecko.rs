@@ -151,9 +151,13 @@ fn valid_icon_url(u: &str) -> bool {
 ///
 /// - `data` missing/not an array → INVALID_PROVIDER_RESPONSE.
 /// - `data: []` → Ok(empty) — honest empty result, distinct from malformed.
-/// - Pools missing token relationships or invalid mints are skipped.
-/// - Both `base_token` and `quote_token` relationships are considered;
-///   each yields a candidate when its mint validates.
+/// - Pools missing a valid `base_token` relationship or mint are skipped.
+/// - ONLY `base_token` produces candidates (approved decision): CoinGecko's
+///   onchain convention treats base as the subject token and quote as the
+///   pair asset (SOL/USDC). `quote_token` is NEVER used — not even as a
+///   fallback — so pair assets can't leak into unrelated searches.
+///   LIMITATION: a searched token appearing exclusively as a quote token
+///   may be missed; acceptable trade-off, documented.
 pub fn normalize_search_response(body: &Value) -> Result<Vec<TokenSearchCandidate>, AppError> {
     let data = body.get("data").and_then(Value::as_array).ok_or_else(|| {
         AppError::InvalidProviderResponse("CoinGecko response missing `data` array.".to_string())
@@ -185,7 +189,9 @@ pub fn normalize_search_response(body: &Value) -> Result<Vec<TokenSearchCandidat
             liquidity_usd: liquidity,
         };
 
-        for rel in ["base_token", "quote_token"] {
+        // base_token only — see module docs for the quote_token decision.
+        let rel = "base_token";
+        {
             let Some(token_res) = relationship(pool, &included_list, rel) else {
                 continue;
             };
@@ -280,9 +286,9 @@ mod tests {
     #[test]
     fn dedupes_by_mint_and_merges_pools() {
         let results = normalize_search_response(&sample_body()).unwrap();
-        // tok-a appears in pool-1 (base) and pool-2 (base) → 1 candidate, 2 pools.
-        // tok-b appears once as quote → 1 candidate, 1 pool.
-        assert_eq!(results.len(), 2);
+        // tok-a (base) appears in pool-1 and pool-2 → 1 candidate, 2 pools.
+        // tok-b is quote-only → NOT a candidate.
+        assert_eq!(results.len(), 1);
         let sol = results.iter().find(|r| r.mint == MINT_A).unwrap();
         assert_eq!(sol.pools.len(), 2);
         assert_eq!(sol.pools[0].dex_id.as_deref(), Some("Raydium"));
@@ -290,6 +296,88 @@ mod tests {
         assert_eq!(sol.name.as_deref(), Some("Wrapped SOL"));
         assert_eq!(sol.quality, "estimated");
         assert_eq!(sol.network, "solana");
+    }
+
+    // Regression: pair assets must never become candidates.
+    const BONK: &str = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+    const USDC: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+    fn pool_with(quote: Option<&str>) -> Value {
+        let mut rels = json!({ "base_token": { "data": { "type": "token", "id": "b" } } });
+        if let Some(q) = quote {
+            rels["quote_token"] = json!({ "data": { "type": "token", "id": "q" } });
+            let _ = q;
+        }
+        json!({
+            "data": [{ "type": "pool", "id": "p", "attributes": {}, "relationships": rels }],
+            "included": [
+                { "type": "token", "id": "b", "attributes": { "name": "BONK", "symbol": "BONK", "address": BONK } },
+                { "type": "token", "id": "q", "attributes": { "name": "PAIR", "symbol": "PAIR", "address": quote.unwrap_or(USDC) } }
+            ]
+        })
+    }
+
+    #[test]
+    fn bonk_sol_pool_returns_bonk_not_sol() {
+        let body = pool_with(Some("So11111111111111111111111111111111111111112"));
+        // overwrite quote token address to SOL mint
+        let results = normalize_search_response(&body).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].mint, BONK);
+        assert_ne!(
+            results[0].mint,
+            "So11111111111111111111111111111111111111112"
+        );
+    }
+
+    #[test]
+    fn bonk_usdc_pool_returns_bonk_not_usdc() {
+        let results = normalize_search_response(&pool_with(Some(USDC))).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].mint, BONK);
+    }
+
+    #[test]
+    fn unrelated_pool_assets_do_not_leak() {
+        // A SOL/USDC pool where neither matches a "bonk" search must yield
+        // candidates only for its base (SOL here) — and in real usage the
+        // provider wouldn't return it for "bonk" anyway. What matters:
+        // quote USDC never appears.
+        let body = json!({
+            "data": [{ "type": "pool", "id": "p", "attributes": {},
+                "relationships": {
+                    "base_token": { "data": { "type": "token", "id": "b" } },
+                    "quote_token": { "data": { "type": "token", "id": "q" } }
+                } }],
+            "included": [
+                { "type": "token", "id": "b", "attributes": { "address": "So11111111111111111111111111111111111111112", "symbol": "SOL" } },
+                { "type": "token", "id": "q", "attributes": { "address": USDC, "symbol": "USDC" } }
+            ]
+        });
+        let results = normalize_search_response(&body).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(
+            results[0].mint,
+            "So11111111111111111111111111111111111111112"
+        );
+        assert!(results.iter().all(|r| r.mint != USDC));
+    }
+
+    #[test]
+    fn invalid_base_never_falls_back_to_quote() {
+        let body = json!({
+            "data": [{ "type": "pool", "id": "p", "attributes": {},
+                "relationships": {
+                    "base_token": { "data": { "type": "token", "id": "b" } },
+                    "quote_token": { "data": { "type": "token", "id": "q" } }
+                } }],
+            "included": [
+                { "type": "token", "id": "b", "attributes": { "address": "bad-mint" } },
+                { "type": "token", "id": "q", "attributes": { "address": BONK } }
+            ]
+        });
+        let results = normalize_search_response(&body).unwrap();
+        assert!(results.is_empty());
     }
 
     #[test]
