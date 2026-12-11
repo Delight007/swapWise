@@ -5,11 +5,52 @@ import { Flame, Coins, Globe2, type LucideIcon } from "lucide-react";
 import { Workspace, PageHeading } from "@/components/workspace";
 import { Card } from "@/components/ui";
 import { TokenSearch } from "@/components/token-search";
+import { parseInvestigationParams } from "@/lib/investigation-params";
+import Link from "next/link";
 const categories = ["DeFi", "Meme", "AI", "Gaming", "Social"];
 
 function SearchSection() {
   const params = useSearchParams();
   return <TokenSearch initialQuery={params.get("q") ?? ""} />;
+}
+
+/** Restores the mint+pool handoff from /token/[mint] (URL-driven, refresh-safe). */
+function InvestigationContext() {
+  const params = useSearchParams();
+  const { mint, pool } = parseInvestigationParams((k) => params.get(k));
+  if (!mint) return null;
+  return (
+    <Card className="mb-4 border-blue-200 bg-blue-50/50 p-4">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-blue-700">
+        Investigation context
+      </p>
+      <p className="mt-1 text-xs text-slate-600">
+        Token{" "}
+        <span className="font-mono">
+          {mint.slice(0, 8)}…{mint.slice(-6)}
+        </span>
+        {pool && (
+          <>
+            {" "}
+            · Pool{" "}
+            <span className="font-mono">
+              {pool.slice(0, 8)}…{pool.slice(-6)}
+            </span>
+          </>
+        )}
+      </p>
+      <p className="mt-1 text-[10px] text-slate-400">
+        Selection carried over from the token page. The full investigation report is not yet
+        available — no data is fabricated.
+      </p>
+      <Link
+        href={`/token/${mint}`}
+        className="mt-2 inline-block text-[10px] font-semibold text-blue-600 hover:underline"
+      >
+        ← Back to token
+      </Link>
+    </Card>
+  );
 }
 
 export default function Investigate() {
@@ -19,6 +60,9 @@ export default function Investigate() {
         title="Explore Solana Tokens"
         description="Find and research any token on Solana."
       />
+      <Suspense fallback={null}>
+        <InvestigationContext />
+      </Suspense>
       <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-r from-white via-blue-50 to-blue-100/70 p-6 md:p-8">
         <div className="relative z-10 max-w-2xl">
           <span className="eyebrow">Token Discovery</span>
