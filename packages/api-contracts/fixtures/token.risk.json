@@ -1,0 +1,18 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "classification": "spl-token-mint",
+  "mintAuthorityStatus": "revoked",
+  "freezeAuthorityStatus": "revoked",
+  "isInitialized": true,
+  "poolCount": 1,
+  "reportedLiquidityAcrossReturnedPoolsUsd": 1000,
+  "holderConcentration": {
+    "status": "unavailable",
+    "holderCount": null,
+    "top10Pct": null,
+    "method": null,
+    "truncated": false
+  },
+  "sources": ["solana-rpc", "coingecko"],
+  "observedAt": "2026-12-11T00:00:00Z"
+}

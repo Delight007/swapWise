@@ -232,6 +232,9 @@ pub struct TokenPool {
     /// Provider-reported liquidity (CoinGecko `reserve_in_usd`).
     /// NOT independently verified; null when unreported.
     pub liquidity_usd: Option<f64>,
+    /// Pool quote asset (symbol/mint) when resolvable via included tokens.
+    pub quote_symbol: Option<String>,
+    pub quote_mint: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -246,5 +249,143 @@ pub struct TokenPoolsResponse {
     pub default_pool_address: Option<String>,
     pub source: &'static str,
     /// Page-1 results only — not exhaustive.
+    pub observed_at: String,
+}
+
+/// Token-level market data (CoinGecko onchain token endpoint).
+/// Every field nullable — absent provider data stays null.
+/// `market_cap_usd` and `fdv_usd` are distinct; never substituted.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenMarketData {
+    pub price_usd: Option<f64>,
+    pub market_cap_usd: Option<f64>,
+    pub fdv_usd: Option<f64>,
+    pub volume_24h_usd: Option<f64>,
+    pub price_change_24h_pct: Option<f64>,
+    /// Liquidity of ONE pool only — see `liquidity_pool_address`.
+    /// NOT total token liquidity.
+    pub liquidity_usd: Option<f64>,
+    /// Which pool `liquidity_usd` refers to (selected or highest-liquidity).
+    pub liquidity_pool_address: Option<String>,
+    pub ath_usd: Option<f64>,
+    pub atl_usd: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenMarketResponse {
+    pub mint: String,
+    #[serde(flatten)]
+    pub market: TokenMarketData,
+    pub source: &'static str,
+    pub observed_at: String,
+}
+
+/* ---------- M4.2 — OHLCV ---------- */
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Candle {
+    /// Unix seconds.
+    pub t: i64,
+    pub o: f64,
+    pub h: f64,
+    pub l: f64,
+    pub c: f64,
+    pub v: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OhlcvResponse {
+    pub mint: String,
+    pub pool_address: String,
+    pub range: String,
+    pub granularity: String,
+    /// Asset the price is quoted in (pool's quote token), when known.
+    pub quote_symbol: Option<String>,
+    pub quote_mint: Option<String>,
+    pub candles: Vec<Candle>,
+    pub source: &'static str,
+    pub observed_at: String,
+}
+
+/* ---------- M4.3 — trades ---------- */
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TradeSide {
+    Buy,
+    Sell,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PoolTrade {
+    /// Only set when the provider explicitly reports buy/sell — never guessed.
+    pub side: Option<TradeSide>,
+    pub price_usd: Option<f64>,
+    pub amount_usd: Option<f64>,
+    /// Solana tx signature — only present when provider supplies a valid one.
+    pub tx_hash: Option<String>,
+    /// Unix seconds.
+    pub block_time: Option<i64>,
+    /// Provider-reported maker/wallet — null when absent, never invented.
+    pub maker: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TradesResponse {
+    pub mint: String,
+    pub pool_address: String,
+    pub trades: Vec<PoolTrade>,
+    pub source: &'static str,
+    pub observed_at: String,
+}
+
+/* ---------- M4.4 — risk evidence ---------- */
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AuthorityStatus {
+    /// Authority is null on-chain → revoked/none.
+    Revoked,
+    /// Authority is set → active.
+    Active,
+    /// Could not determine (e.g. not a mint / fetch failed).
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HolderConcentration {
+    /// "calculated" only when the account set was fully enumerated;
+    /// "unavailable" when partial/unsupported/too expensive.
+    pub status: &'static str,
+    pub holder_count: Option<u64>,
+    /// Top-10 wallets' share of supply, 0-100. Calculated, not verified.
+    pub top10_pct: Option<f64>,
+    pub method: Option<&'static str>,
+    /// True when enumeration hit the page cap — data is a sample, not full.
+    pub truncated: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenRiskResponse {
+    pub mint: String,
+    pub classification: MintClassification,
+    pub mint_authority_status: AuthorityStatus,
+    pub freeze_authority_status: AuthorityStatus,
+    pub is_initialized: Option<bool>,
+    /// Number of pools returned by discovery — NON-exhaustive.
+    pub pool_count: usize,
+    /// Sum of reserve_in_usd across RETURNED pools only — explicitly not
+    /// total liquidity (discovery returns page-1 results only).
+    pub reported_liquidity_across_returned_pools_usd: Option<f64>,
+    pub holder_concentration: HolderConcentration,
+    pub sources: Vec<String>,
     pub observed_at: String,
 }

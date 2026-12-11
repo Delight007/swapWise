@@ -260,6 +260,8 @@ export interface TokenPool {
   dexId: string | null;
   /** Provider-reported liquidity (CoinGecko reserve_in_usd). NOT verified. */
   liquidityUsd: number | null;
+  quoteSymbol: string | null;
+  quoteMint: string | null;
 }
 
 export interface TokenPoolsResponse {
@@ -269,5 +271,85 @@ export interface TokenPoolsResponse {
    *  Null when no pool reports liquidity → require explicit selection. */
   defaultPoolAddress: string | null;
   source: string;
+  observedAt: Timestamp;
+}
+
+// ---------------------------------------------------------------------------
+// Milestone 4 — market data, OHLCV, trades, risk evidence
+// ---------------------------------------------------------------------------
+
+export interface TokenMarketData {
+  priceUsd: number | null;
+  marketCapUsd: number | null;
+  fdvUsd: number | null;
+  volume24hUsd: number | null;
+  priceChange24hPct: number | null;
+  /** Liquidity of ONE pool only — not total token liquidity. */
+  liquidityUsd: number | null;
+  liquidityPoolAddress: string | null;
+  athUsd: number | null;
+  atlUsd: number | null;
+}
+export interface TokenMarketResponse extends TokenMarketData {
+  mint: MintAddress;
+  source: string;
+  observedAt: Timestamp;
+}
+
+export interface Candle {
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number | null;
+}
+export interface OhlcvResponse {
+  mint: MintAddress;
+  poolAddress: string;
+  range: string;
+  granularity: string;
+  quoteSymbol: string | null;
+  quoteMint: string | null;
+  candles: Candle[];
+  source: string;
+  observedAt: Timestamp;
+}
+
+export type TradeSide = "buy" | "sell";
+export interface PoolTrade {
+  side: TradeSide | null;
+  priceUsd: number | null;
+  amountUsd: number | null;
+  txHash: string | null;
+  blockTime: number | null;
+  maker: string | null;
+}
+export interface TradesResponse {
+  mint: MintAddress;
+  poolAddress: string;
+  trades: PoolTrade[];
+  source: string;
+  observedAt: Timestamp;
+}
+
+export type AuthorityStatus = "revoked" | "active" | "unknown";
+export interface HolderConcentration {
+  status: "calculated" | "unavailable";
+  holderCount: number | null;
+  top10Pct: number | null;
+  method: string | null;
+  truncated: boolean;
+}
+export interface TokenRiskResponse {
+  mint: MintAddress;
+  classification: MintClassification;
+  mintAuthorityStatus: AuthorityStatus;
+  freezeAuthorityStatus: AuthorityStatus;
+  isInitialized: boolean | null;
+  poolCount: number;
+  reportedLiquidityAcrossReturnedPoolsUsd: number | null;
+  holderConcentration: HolderConcentration;
+  sources: string[];
   observedAt: Timestamp;
 }

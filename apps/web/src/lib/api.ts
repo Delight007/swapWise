@@ -70,3 +70,36 @@ export async function getTokenPools(mint: string): Promise<TokenPoolsResponse> {
   const { data } = await http.get<TokenPoolsResponse>(`/tokens/${encodeURIComponent(mint)}/pools`);
   return data;
 }
+
+import type {
+  OhlcvResponse,
+  TokenMarketResponse,
+  TokenRiskResponse,
+  TradesResponse,
+} from "@swapwise/api-contracts";
+
+export async function getTokenMarket(mint: string, pool?: string): Promise<TokenMarketResponse> {
+  const { data } = await http.get<TokenMarketResponse>(
+    `/tokens/${encodeURIComponent(mint)}/market`,
+    { params: pool ? { pool } : {} },
+  );
+  return data;
+}
+export async function getPoolOhlcv(mint: string, pool: string, range: string, before?: number) {
+  const { data } = await http.get<OhlcvResponse>(
+    `/tokens/${encodeURIComponent(mint)}/pools/${encodeURIComponent(pool)}/ohlcv`,
+    { params: { range, ...(before ? { before } : {}) } },
+  );
+  return data;
+}
+export async function getPoolTrades(mint: string, pool: string, limit = 20) {
+  const { data } = await http.get<TradesResponse>(
+    `/tokens/${encodeURIComponent(mint)}/pools/${encodeURIComponent(pool)}/trades`,
+    { params: { limit } },
+  );
+  return data;
+}
+export async function getTokenRisk(mint: string) {
+  const { data } = await http.get<TokenRiskResponse>(`/tokens/${encodeURIComponent(mint)}/risk`);
+  return data;
+}

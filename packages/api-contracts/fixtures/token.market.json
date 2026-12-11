@@ -1,0 +1,14 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "priceUsd": 12.5,
+  "marketCapUsd": 1000000,
+  "fdvUsd": 2000000,
+  "volume24hUsd": 5000,
+  "priceChange24hPct": -3.2,
+  "liquidityUsd": null,
+  "liquidityPoolAddress": null,
+  "athUsd": null,
+  "atlUsd": null,
+  "source": "coingecko",
+  "observedAt": "2026-12-11T00:00:00Z"
+}

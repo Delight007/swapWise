@@ -15,6 +15,7 @@ import {
 import { Workspace, PageHeading, MiniChart } from "@/components/workspace";
 import { Card } from "@/components/ui";
 import { useTokenIdentity, useTokenPools } from "@/lib/hooks";
+import { MarketCard, PriceChart, RecentTrades } from "@/components/token/market-data";
 import { ApiRequestError } from "@/lib/api";
 import type { TokenPool } from "@swapwise/api-contracts";
 
@@ -265,6 +266,19 @@ export function TokenInvestigation({ mint }: { mint: string }) {
           </Card>
         </>
       )}
+
+      {/* M4: market data, chart, trades — driven by selected pool */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <MarketCard mint={mint} pool={selectedPool} />
+        <Card className="p-5">
+          <h3 className="mb-2 text-sm font-bold">Recent Trades</h3>
+          <RecentTrades mint={mint} pool={selectedPool} />
+        </Card>
+      </div>
+      <Card className="mt-4 p-5">
+        <h3 className="mb-2 text-sm font-bold">Price Chart</h3>
+        <PriceChart mint={mint} pool={selectedPool} />
+      </Card>
 
       <p className="mt-4 text-[10px] text-slate-400">
         Identity verified via Solana RPC; pools via CoinGecko. Liquidity figures are

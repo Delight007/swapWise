@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Database, Clock3 } from "lucide-react";
 import { Workspace, PageHeading } from "@/components/workspace";
 import { Card } from "@/components/ui";
+import { RiskPanel } from "@/components/token/risk-panel";
 export default async function SecurityPage({ params }: { params: Promise<{ mint: string }> }) {
   const { mint } = await params;
   return (
@@ -45,21 +46,8 @@ export default async function SecurityPage({ params }: { params: Promise<{ mint:
           <div className="mt-2 text-[10px] text-slate-400">No risk score calculated</div>
         </Card>
         <Card className="p-5">
-          <h3 className="text-sm font-bold">Security Details</h3>
-          {[
-            ["Mint Authority", "Unavailable"],
-            ["Freeze Authority", "Unavailable"],
-            ["Token Program", "Unavailable"],
-            ["Mutable Metadata", "Unavailable"],
-          ].map(([a, b]) => (
-            <div
-              key={a}
-              className="flex items-center justify-between border-b border-slate-100 py-3 text-xs"
-            >
-              <span className="text-slate-500">{a}</span>
-              <span className="font-semibold text-slate-400">{b}</span>
-            </div>
-          ))}
+          <h3 className="text-sm font-bold">Security Evidence</h3>
+          <RiskPanel mint={mint} />
         </Card>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">

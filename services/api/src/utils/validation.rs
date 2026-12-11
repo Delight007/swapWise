@@ -24,6 +24,17 @@ pub fn is_valid_amount_raw(s: &str) -> bool {
     !s.is_empty() && s.len() <= 39 && s.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Solana transaction signature: base58, decodes to exactly 64 bytes.
+pub fn is_solana_signature(s: &str) -> bool {
+    if s.len() < 80 || s.len() > 90 || !s.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return false;
+    }
+    bs58::decode(s)
+        .into_vec()
+        .map(|v| v.len() == 64)
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

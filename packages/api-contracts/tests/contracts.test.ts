@@ -148,3 +148,25 @@ describe("token pools fixtures", () => {
     expect(poolsEmpty.defaultPoolAddress).toBeNull();
   });
 });
+
+import type {
+  TokenMarketResponse,
+  OhlcvResponse,
+  TradesResponse,
+  TokenRiskResponse,
+} from "../src/index";
+import marketFx from "../fixtures/token.market.json" with { type: "json" };
+import ohlcvFx from "../fixtures/token.ohlcv.json" with { type: "json" };
+import tradesFx from "../fixtures/token.trades.json" with { type: "json" };
+import riskFx from "../fixtures/token.risk.json" with { type: "json" };
+
+describe("milestone 4 fixtures", () => {
+  it("market/ohlcv/trades/risk satisfy contracts", () => {
+    expect(marketFx as TokenMarketResponse satisfies TokenMarketResponse).toBeTruthy();
+    expect(ohlcvFx as OhlcvResponse satisfies OhlcvResponse).toBeTruthy();
+    expect(tradesFx as TradesResponse satisfies TradesResponse).toBeTruthy();
+    expect(riskFx as TokenRiskResponse satisfies TokenRiskResponse).toBeTruthy();
+    expect(riskFx.holderConcentration.status).toBe("unavailable");
+    expect(tradesFx.trades[0]!.side).toBe("buy");
+  });
+});

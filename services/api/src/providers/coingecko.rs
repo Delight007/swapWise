@@ -16,7 +16,7 @@ use crate::dto::token::{SearchPool, TokenSearchCandidate};
 use crate::errors::AppError;
 use crate::utils::validation::is_solana_mint_address;
 
-const SEARCH_PATH: &str = "/onchain/search/pools";
+const SEARCH_PATH: &str = "/onchain/search/pools?include=base_token,quote_token,dex";
 
 /// CoinGecko Demo client. `api_key` goes in the `x-cg-demo-api-key` header —
 /// never in the URL, never logged.
@@ -432,7 +432,7 @@ impl CoinGeckoClient {
         mint: &str,
     ) -> Result<Vec<crate::dto::token::TokenPool>, AppError> {
         let url = format!(
-            "{}/onchain/networks/solana/tokens/{}/pools",
+            "{}/onchain/networks/solana/tokens/{}/pools?include=base_token,quote_token,dex",
             self.base_url.trim_end_matches('/'),
             mint
         );
@@ -507,11 +507,16 @@ pub fn normalize_pools_response(
         // verbatim; null preserved. Not independently verified.
         let liquidity = attr_f64(p, "reserve_in_usd");
 
+        // Resolve the pool's quote asset via relationships.quote_token →
+        // included token (symbol + mint), when present.
+        let quote = relationship(p, &included_list, "quote_token");
         pools.push(TokenPool {
             pool_address: Some(pool_address),
             name: attr_str(p, "name").map(str::to_string),
             dex_id,
             liquidity_usd: liquidity,
+            quote_symbol: quote.and_then(|q| attr_str(q, "symbol").map(str::to_string)),
+            quote_mint: quote.and_then(|q| attr_str(q, "address").map(str::to_string)),
         });
     }
 
@@ -574,5 +579,342 @@ mod pool_tests {
         let body = json!({ "data": [{ "type": "pool", "attributes": {} }] });
         // falls back to id — "p-noaddr" has no id either → skipped
         assert!(normalize_pools_response(&body).unwrap().is_empty());
+    }
+}
+
+/* ================= M4.1 — token market data ================= */
+
+use crate::dto::token::TokenMarketData;
+
+impl CoinGeckoClient {
+    /// `GET /onchain/networks/solana/tokens/{mint}` — token-level market data.
+    /// Schema is docs-only until a live Demo-key call; parsing is defensive.
+    pub async fn token_market(&self, mint: &str) -> Result<Value, AppError> {
+        self.get_json(&format!(
+            "{}/onchain/networks/solana/tokens/{}",
+            self.base_url.trim_end_matches('/'),
+            mint
+        ))
+        .await
+    }
+
+    /// Shared GET-with-key + error mapping for onchain endpoints.
+    async fn get_json(&self, url: &str) -> Result<Value, AppError> {
+        let resp = self
+            .client
+            .get(url)
+            .header("x-cg-demo-api-key", &self.api_key)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    AppError::ProviderTimeout("CoinGecko request timed out.".to_string())
+                } else {
+                    AppError::ProviderUnavailable("CoinGecko is unavailable.".to_string())
+                }
+            })?;
+        if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return Err(AppError::ProviderRateLimited(
+                "CoinGecko rate limit reached.".to_string(),
+            ));
+        }
+        if !resp.status().is_success() {
+            return Err(AppError::ProviderUnavailable(
+                "CoinGecko request failed.".to_string(),
+            ));
+        }
+        resp.json().await.map_err(|_| {
+            AppError::InvalidProviderResponse(
+                "CoinGecko returned a malformed response.".to_string(),
+            )
+        })
+    }
+
+    /// `GET /onchain/networks/solana/pools/{pool}/ohlcv/{granularity}` (M4.2).
+    /// `before_timestamp`/`limit` are passed through for paging.
+    pub async fn pool_ohlcv(
+        &self,
+        pool: &str,
+        granularity: &str,
+        aggregate: u32,
+        limit: u32,
+        before_timestamp: Option<i64>,
+    ) -> Result<Value, AppError> {
+        let mut url = format!(
+            "{}/onchain/networks/solana/pools/{}/ohlcv/{}?aggregate={}&limit={}",
+            self.base_url.trim_end_matches('/'),
+            pool,
+            granularity,
+            aggregate,
+            limit
+        );
+        if let Some(ts) = before_timestamp {
+            url.push_str(&format!("&before_timestamp={ts}"));
+        }
+        self.get_json(&url).await
+    }
+
+    /// `GET /onchain/networks/solana/pools/{pool}/trades` (M4.3).
+    pub async fn pool_trades(&self, pool: &str, limit: u32) -> Result<Value, AppError> {
+        self.get_json(&format!(
+            "{}/onchain/networks/solana/pools/{}/trades?limit={}",
+            self.base_url.trim_end_matches('/'),
+            pool,
+            limit.min(50)
+        ))
+        .await
+    }
+}
+
+/// Extracts a numeric attribute tolerating string-or-number and nested
+/// `attributes`/top-level placement.
+fn num_at(v: &Value, keys: &[&str]) -> Option<f64> {
+    for k in keys {
+        for path in [
+            format!("/attributes/{k}"),
+            format!("/{k}"),
+            format!("/data/attributes/{k}"),
+        ] {
+            if let Some(x) = v.pointer(&path) {
+                if let Some(n) = x
+                    .as_f64()
+                    .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+                {
+                    return Some(n);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn str_at(v: &Value, keys: &[&str]) -> Option<String> {
+    for k in keys {
+        for path in [
+            format!("/attributes/{k}"),
+            format!("/{k}"),
+            format!("/data/attributes/{k}"),
+        ] {
+            if let Some(s) = v.pointer(&path).and_then(Value::as_str) {
+                return Some(s.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Normalizes the token market response. All fields optional — absent data
+/// stays null. `marketCapUsd` and `fdvUsd` are NEVER substituted for each
+/// other. `liquidity*` describes ONE pool only (see route docs).
+pub fn normalize_market_response(body: &Value) -> TokenMarketData {
+    let inner = body.get("data").unwrap_or(body);
+    TokenMarketData {
+        price_usd: num_at(inner, &["price", "price_usd", "current_price"]),
+        market_cap_usd: num_at(inner, &["market_cap_usd", "market_cap"]),
+        fdv_usd: num_at(inner, &["fdv_usd", "fully_diluted_valuation", "fdv"]),
+        volume_24h_usd: num_at(inner, &["volume_usd", "volume_24h_usd", "24h_volume_usd"]),
+        liquidity_usd: num_at(inner, &["liquidity_usd", "reserve_in_usd"]),
+        liquidity_pool_address: str_at(inner, &["liquidity_pool_address", "top_pool_address"]),
+        price_change_24h_pct: num_at(
+            inner,
+            &[
+                "price_change_percentage_24h",
+                "price_change_24h",
+                "change_24h_pct",
+            ],
+        ),
+        ath_usd: num_at(inner, &["ath_usd", "ath"]),
+        atl_usd: num_at(inner, &["atl_usd", "atl"]),
+    }
+}
+
+#[cfg(test)]
+mod market_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn normalizes_nested_attributes_shape() {
+        let body = json!({
+            "data": { "attributes": {
+                "price": 12.34, "market_cap_usd": 1_000_000.0, "fdv_usd": 2_000_000.0,
+                "volume_usd": 50_000.0, "price_change_percentage_24h": -3.2
+            }}
+        });
+        let m = normalize_market_response(&body);
+        assert_eq!(m.price_usd, Some(12.34));
+        assert_eq!(m.market_cap_usd, Some(1_000_000.0));
+        assert_eq!(m.fdv_usd, Some(2_000_000.0));
+        assert_eq!(m.volume_24h_usd, Some(50_000.0));
+        assert_eq!(m.price_change_24h_pct, Some(-3.2));
+        // absent fields stay null — never substituted
+        assert_eq!(m.liquidity_usd, None);
+        assert_eq!(m.ath_usd, None);
+    }
+
+    #[test]
+    fn string_numbers_and_missing_fields() {
+        let body = json!({ "price_usd": "99.5", "fdv": "123" });
+        let m = normalize_market_response(&body);
+        assert_eq!(m.price_usd, Some(99.5));
+        assert_eq!(m.fdv_usd, Some(123.0));
+        assert_eq!(m.market_cap_usd, None); // fdv NOT copied into mcap
+    }
+
+    #[test]
+    fn garbage_body_yields_all_null() {
+        let m = normalize_market_response(&json!(null));
+        assert_eq!(m.price_usd, None);
+        assert_eq!(m.fdv_usd, None);
+    }
+}
+
+/* ================= M4.2 — OHLCV normalization ================= */
+
+use crate::dto::token::{Candle, PoolTrade, TradeSide};
+
+/// Normalizes a pool OHLCV response defensively. Accepts several plausible
+/// shapes: `{data:[{timestamp,open,high,low,close,volume}]}` or
+/// `{data:{candles:[...]}}` or `{candles:[...]}`. Entries missing required
+/// numeric fields or timestamps are skipped — never interpolated.
+/// Output sorted chronologically ascending.
+pub fn normalize_ohlcv(body: &Value) -> Vec<Candle> {
+    let arr = ["/data", "/candles", "/data/candles", "/data/data"]
+        .iter()
+        .find_map(|p| body.pointer(p).and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
+
+    let mut candles: Vec<Candle> = arr
+        .iter()
+        .filter_map(|c| {
+            // timestamp: unix seconds (number) or ISO string at common keys
+            let t = ["timestamp", "t", "time", "block_time"]
+                .iter()
+                .find_map(|k| {
+                    c.get(*k).and_then(|v| {
+                        v.as_i64()
+                            .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+                    })
+                })?;
+            let num = |keys: &[&str]| -> Option<f64> {
+                keys.iter().find_map(|k| {
+                    c.get(*k).and_then(|v| {
+                        v.as_f64()
+                            .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                    })
+                })
+            };
+            Some(Candle {
+                t,
+                o: num(&["open", "o"])?,
+                h: num(&["high", "h"])?,
+                l: num(&["low", "l"])?,
+                c: num(&["close", "c"])?,
+                v: num(&["volume", "v"]),
+            })
+        })
+        .collect();
+    candles.sort_by_key(|c| c.t);
+    candles.truncate(1000);
+    candles
+}
+
+/* ================= M4.3 — trades normalization ================= */
+
+/// Normalizes pool trades. `side` is set ONLY for explicit buy/sell values;
+/// unknown direction stays null. tx_hash only when it looks like a Solana
+/// signature (base58, 80-90 chars). Missing fields stay null.
+pub fn normalize_trades(body: &Value) -> Vec<PoolTrade> {
+    let arr = ["/data", "/trades", "/data/trades"]
+        .iter()
+        .find_map(|p| body.pointer(p).and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
+
+    arr.iter()
+        .take(50)
+        .map(|t| {
+            let side = ["kind", "side", "type", "tx_type"]
+                .iter()
+                .filter_map(|k| t.get(*k).and_then(Value::as_str))
+                .find_map(|s| match s.to_ascii_lowercase().as_str() {
+                    "buy" => Some(TradeSide::Buy),
+                    "sell" => Some(TradeSide::Sell),
+                    _ => None,
+                });
+            let num = |keys: &[&str]| -> Option<f64> {
+                keys.iter().find_map(|k| {
+                    t.get(*k).and_then(|v| {
+                        v.as_f64()
+                            .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                    })
+                })
+            };
+            let tx = ["tx_hash", "signature", "txHash"]
+                .iter()
+                .filter_map(|k| t.get(*k).and_then(Value::as_str))
+                .find(|s| crate::utils::validation::is_solana_signature(s))
+                .map(str::to_string);
+            PoolTrade {
+                side,
+                price_usd: num(&["price_usd", "price", "priceUsd"]),
+                amount_usd: num(&["volume_usd", "amount_usd", "volumeUsd", "amount_usd"]),
+                tx_hash: tx,
+                block_time: ["block_time", "timestamp", "time"]
+                    .iter()
+                    .find_map(|k| t.get(*k).and_then(Value::as_i64)),
+                maker: ["from_address", "maker", "wallet", "trader"]
+                    .iter()
+                    .filter_map(|k| t.get(*k).and_then(Value::as_str))
+                    .find(|s| crate::utils::validation::is_solana_mint_address(s) || s.len() <= 64)
+                    .map(str::to_string),
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod m42_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ohlcv_normalizes_and_sorts() {
+        let body = json!({"data": [
+            {"timestamp": 300, "open": 2.0, "high": 3.0, "low": 1.5, "close": 2.5, "volume": 100.0},
+            {"timestamp": 100, "open": 1.0, "high": 1.2, "low": 0.9, "close": 1.1},
+            {"timestamp": 200, "open": "bad", "high": 1.4, "low": 1.0, "close": 1.3}, // skipped
+            {"timestamp": 200, "open": 1.3, "high": 1.5, "low": 1.2, "close": 1.4, "volume": "50"}
+        ]});
+        let c = normalize_ohlcv(&body);
+        assert_eq!(c.len(), 3);
+        assert_eq!(c[0].t, 100);
+        assert_eq!(c[2].t, 300);
+        assert_eq!(c[2].v, Some(100.0));
+        assert_eq!(c[0].v, None);
+    }
+
+    #[test]
+    fn ohlcv_missing_fields_skipped() {
+        let body = json!({"candles": [{"timestamp": 1, "open": 1.0}]});
+        assert!(normalize_ohlcv(&body).is_empty());
+        assert!(normalize_ohlcv(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn trades_side_only_when_explicit() {
+        let body = json!({"data": [
+            {"kind": "buy", "price_usd": 1.5, "volume_usd": 200.0, "tx_hash": "Sig111"},
+            {"type": "unknown_dir", "price_usd": 1.6},
+            {"side": "sell", "block_time": 1700000000}
+        ]});
+        let t = normalize_trades(&body);
+        assert_eq!(t.len(), 3);
+        assert_eq!(t[0].side, Some(TradeSide::Buy));
+        assert_eq!(t[0].price_usd, Some(1.5));
+        assert_eq!(t[1].side, None); // unknown stays unknown
+        assert_eq!(t[2].side, Some(TradeSide::Sell));
+        assert_eq!(t[2].block_time, Some(1700000000));
     }
 }

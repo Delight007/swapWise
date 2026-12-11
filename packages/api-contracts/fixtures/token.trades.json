@@ -1,0 +1,16 @@
+{
+  "mint": "So11111111111111111111111111111111111111112",
+  "poolAddress": "PoolA111111111111111111111111111111111",
+  "trades": [
+    {
+      "side": "buy",
+      "priceUsd": 1.5,
+      "amountUsd": 200,
+      "txHash": null,
+      "blockTime": null,
+      "maker": null
+    }
+  ],
+  "source": "coingecko",
+  "observedAt": "2026-12-11T00:00:00Z"
+}

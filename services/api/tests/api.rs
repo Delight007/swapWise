@@ -668,3 +668,103 @@ async fn pools_invalid_mint_rejected() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
 }
+
+/* ---------- M4 endpoints ---------- */
+
+#[tokio::test]
+async fn market_returns_normalized_fields() {
+    let url = mock_rpc_raw(
+        200,
+        r#"{"data":{"attributes":{"price":12.5,"market_cap_usd":1000000,"fdv_usd":2000000,"volume_usd":5000}}}"#.to_string(),
+    )
+    .await;
+    // market endpoint calls token_market AND token_pools — mock returns same body for both;
+    // pools body lacks `data` array of pools but normalize_pools errors → liquidity skipped gracefully?
+    // Actually normalize_pools_response on this body: data is object not array → Err → liquidity block skipped via if let Ok? No — token_pools returns Err, caught by `if let Ok(pools)` → skipped. Good.
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/market"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["priceUsd"], 12.5);
+    assert_eq!(json["marketCapUsd"], 1000000.0);
+    assert_eq!(json["fdvUsd"], 2000000.0);
+    assert_eq!(json["volume24hUsd"], 5000.0);
+}
+
+#[tokio::test]
+async fn ohlcv_validates_and_normalizes() {
+    let url = mock_rpc_raw(
+        200,
+        r#"{"data":[{"timestamp":200,"open":2,"high":3,"low":1,"close":2.5},{"timestamp":100,"open":1,"high":1.2,"low":0.9,"close":1.1}]}"#.to_string(),
+    )
+    .await;
+    let pool = "So11111111111111111111111111111111111111112";
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/pools/{pool}/ohlcv?range=1d"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["candles"].as_array().unwrap().len(), 2);
+    assert_eq!(json["candles"][0]["t"], 100); // sorted asc
+    assert_eq!(json["granularity"], "hour");
+}
+
+#[tokio::test]
+async fn ohlcv_bad_range_rejected() {
+    let (status, _, _json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/pools/{WSOL}/ohlcv?range=99y"),
+        None,
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn trades_unknown_side_stays_null() {
+    let url = mock_rpc_raw(
+        200,
+        r#"{"data":[{"kind":"buy","price_usd":1.5},{"type":"weird","price_usd":1.6}]}"#.to_string(),
+    )
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/pools/{WSOL}/trades"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["trades"][0]["side"], "buy");
+    assert_eq!(json["trades"][1]["side"], serde_json::Value::Null);
+}
+
+#[tokio::test]
+async fn risk_returns_evidence_without_score() {
+    // No RPC configured → authorities Unknown, holders unavailable, but 200.
+    let url = mock_rpc_raw(
+        200,
+        r#"{"data":[{"type":"pool","id":"p","attributes":{"address":"PoolA111111111111111111111111111111111","reserve_in_usd":1000.0},"relationships":{}}]}"#.to_string(),
+    )
+    .await;
+    let (status, _, json) = request(
+        "GET",
+        &format!("/api/v1/tokens/{WSOL}/risk"),
+        None,
+        state_with_coingecko(url),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["mintAuthorityStatus"], "unknown");
+    assert_eq!(json["holderConcentration"]["status"], "unavailable");
+    assert_eq!(json["reportedLiquidityAcrossReturnedPoolsUsd"], 1000.0);
+    assert!(json.get("score").is_none() && json.get("safetyScore").is_none());
+}

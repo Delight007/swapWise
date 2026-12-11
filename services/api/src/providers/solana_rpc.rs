@@ -171,6 +171,64 @@ pub fn parse_mint_info(value: &Value) -> MintInfo {
     }
 }
 
+impl SolanaRpc {
+    /// Helius DAS `getTokenAccounts` — token accounts for a mint with owner.
+    /// Returns (accounts, pagination_key). Accounts: {owner, amount(str), mint}.
+    pub async fn get_token_accounts(
+        &self,
+        mint: &str,
+        limit: u32,
+        pagination_key: Option<&str>,
+    ) -> Result<(Vec<Value>, Option<String>), RpcError> {
+        let mut params = json!({ "mint": mint, "limit": limit });
+        if let Some(k) = pagination_key {
+            params["paginationKey"] = json!(k);
+        }
+        let body = json!({
+            "jsonrpc": "2.0", "id": 1,
+            "method": "getTokenAccounts",
+            "params": [params],
+        });
+        let resp = self
+            .client
+            .post(&self.url)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    RpcError::Timeout
+                } else {
+                    RpcError::Unavailable
+                }
+            })?;
+        if !resp.status().is_success() {
+            return Err(RpcError::Unavailable);
+        }
+        let v: Value = resp.json().await.map_err(|_| RpcError::InvalidResponse)?;
+        if let Some(err) = v.get("error") {
+            return Err(RpcError::RpcError(
+                err.get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("rpc error")
+                    .to_string(),
+            ));
+        }
+        let result = v.pointer("/result").cloned().unwrap_or(Value::Null);
+        let accounts = result
+            .get("tokenAccounts")
+            .or_else(|| result.get("token_accounts"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let key = result
+            .get("paginationKey")
+            .or_else(|| result.get("pagination_key"))
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        Ok((accounts, key))
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

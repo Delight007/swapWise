@@ -1,7 +1,15 @@
 "use client";
 
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { getTokenIdentity, getTokenPools, searchTokens } from "./api";
+import {
+  getPoolOhlcv,
+  getPoolTrades,
+  getTokenIdentity,
+  getTokenMarket,
+  getTokenPools,
+  getTokenRisk,
+  searchTokens,
+} from "./api";
 import type {
   TokenIdentityResponse,
   TokenPoolsResponse,
@@ -47,4 +55,41 @@ export function useTokenPools(mint: string, enabled = true): UseQueryResult<Toke
 
 export function useApiClient() {
   return useQueryClient();
+}
+
+export function useTokenMarket(mint: string, pool?: string) {
+  return useQuery({
+    queryKey: ["token-market", mint, pool ?? ""],
+    queryFn: () => getTokenMarket(mint, pool),
+    enabled: mint.length > 0,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+export function usePoolOhlcv(mint: string, pool: string | null, range: string) {
+  return useQuery({
+    queryKey: ["pool-ohlcv", mint, pool, range],
+    queryFn: () => getPoolOhlcv(mint, pool!, range),
+    enabled: !!pool,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+export function usePoolTrades(mint: string, pool: string | null) {
+  return useQuery({
+    queryKey: ["pool-trades", mint, pool],
+    queryFn: () => getPoolTrades(mint, pool!),
+    enabled: !!pool,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+export function useTokenRisk(mint: string, enabled = true) {
+  return useQuery({
+    queryKey: ["token-risk", mint],
+    queryFn: () => getTokenRisk(mint),
+    enabled: enabled && mint.length > 0,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
 }
