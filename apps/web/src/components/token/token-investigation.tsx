@@ -160,7 +160,7 @@ export function TokenInvestigation({ mint }: { mint: string }) {
       {verified && id && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700">
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-semibold text-emerald-700">
               {id.tokenProgram === "token-2022" ? "Token-2022 mint" : "SPL Token mint"}
             </span>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-semibold text-blue-700">
@@ -178,7 +178,7 @@ export function TokenInvestigation({ mint }: { mint: string }) {
                   <ShieldCheck size={23} />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold">
+                  <h2 className="text-base font-semibold">
                     {id.decimals != null ? `Decimals: ${id.decimals}` : "Token details"}
                   </h2>
                   <p className="text-[11px] text-slate-400">
@@ -194,7 +194,7 @@ export function TokenInvestigation({ mint }: { mint: string }) {
               </p>
             </Card>
             <Card className="p-5">
-              <h3 className="text-sm font-bold">On-chain Identity</h3>
+              <h3 className="text-sm font-semibold">On-chain Identity</h3>
               <AuthorityRow label="Mint Authority" value={id.mintAuthority} />
               <AuthorityRow label="Freeze Authority" value={id.freezeAuthority} />
               <AuthorityRow label="Owner Program" value={id.ownerProgram} />
@@ -208,7 +208,7 @@ export function TokenInvestigation({ mint }: { mint: string }) {
           {/* Pool selection */}
           <Card className="mt-4 p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">Liquidity Pools</h3>
+              <h3 className="text-sm font-semibold">Liquidity Pools</h3>
               <span className="text-[10px] text-slate-400">
                 via {pools.data?.source ?? "coingecko"} · page 1, not exhaustive
               </span>
@@ -271,12 +271,12 @@ export function TokenInvestigation({ mint }: { mint: string }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <MarketCard mint={mint} pool={selectedPool} />
         <Card className="p-5">
-          <h3 className="mb-2 text-sm font-bold">Recent Trades</h3>
+          <h3 className="mb-2 text-sm font-semibold">Recent Trades</h3>
           <RecentTrades mint={mint} pool={selectedPool} />
         </Card>
       </div>
       <Card className="mt-4 p-5">
-        <h3 className="mb-2 text-sm font-bold">Price Chart</h3>
+        <h3 className="mb-2 text-sm font-semibold">Price Chart</h3>
         <PriceChart mint={mint} pool={selectedPool} />
       </Card>
 

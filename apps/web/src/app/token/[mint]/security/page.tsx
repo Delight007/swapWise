@@ -18,7 +18,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ mint:
         title="Risk & Security"
         description="Review available on-chain security evidence for this token."
       />
-      <div className="mb-5 flex flex-wrap gap-5 border-b border-blue-100 text-xs font-semibold">
+      <div className="mb-5 flex flex-wrap gap-5 border-b border-blue-100 text-xs font-medium">
         <Link href={`/token/${encodeURIComponent(mint)}`} className="pb-3 text-slate-400">
           Overview
         </Link>
@@ -35,7 +35,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ mint:
             </div>
             <div>
               <p className="text-xs text-slate-500">Risk Assessment</p>
-              <h2 className="mt-1 text-xl font-extrabold">Assessment unavailable</h2>
+              <h2 className="mt-1 text-xl font-semibold">Assessment unavailable</h2>
             </div>
           </div>
           <p className="mt-4 text-xs leading-5 text-slate-500">
@@ -46,13 +46,13 @@ export default async function SecurityPage({ params }: { params: Promise<{ mint:
           <div className="mt-2 text-[10px] text-slate-400">No risk score calculated</div>
         </Card>
         <Card className="p-5">
-          <h3 className="text-sm font-bold">Security Evidence</h3>
+          <h3 className="text-sm font-semibold">Security Evidence</h3>
           <RiskPanel mint={mint} />
         </Card>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Card className="p-5">
-          <h3 className="text-sm font-bold">Risk Factors</h3>
+          <h3 className="text-sm font-semibold">Risk Factors</h3>
           <div className="mt-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3">
             <AlertCircle className="mt-0.5 text-slate-400" size={17} />
             <div>
@@ -65,7 +65,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ mint:
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="text-sm font-bold">Data Source</h3>
+          <h3 className="text-sm font-semibold">Data Source</h3>
           <div className="mt-4 flex items-start gap-3">
             <Database className="text-blue-600" size={18} />
             <div>

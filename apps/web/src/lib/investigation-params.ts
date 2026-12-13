@@ -17,6 +17,10 @@ function validAddress(v: string | null): v is string {
   return v != null && v.length >= 32 && v.length <= 44 && BASE58.test(v);
 }
 
+export function isSolanaAddress(v: string): boolean {
+  return validAddress(v);
+}
+
 export function parseInvestigationParams(get: (key: string) => string | null): InvestigationParams {
   const out: InvestigationParams = {};
   const mint = get("mint");

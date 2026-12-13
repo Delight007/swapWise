@@ -31,7 +31,7 @@ export default function Overview() {
               <span>{label}</span>
               <Icon size={15} />
             </div>
-            <b className="mt-3 block text-2xl">{value}</b>
+            <b className="mt-3 block font-semibold text-2xl">{value}</b>
             <small className="text-[10px] text-slate-400">No account data yet</small>
           </Card>
         ))}
@@ -40,7 +40,7 @@ export default function Overview() {
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold">Market Activity</h2>
+              <h2 className="text-sm font-semibold">Market Activity</h2>
               <p className="mt-1 text-[11px] text-slate-400">
                 Market chart will appear when a data provider is connected.
               </p>
@@ -54,7 +54,7 @@ export default function Overview() {
           </div>
         </Card>
         <Card className="p-5">
-          <h2 className="text-sm font-bold">Quick Actions</h2>
+          <h2 className="text-sm font-semibold">Quick Actions</h2>
           <div className="mt-3 space-y-2">
             <Link href="/investigate" className="sidebar-link">
               <Search size={15} />
@@ -74,12 +74,12 @@ export default function Overview() {
       <Card className="mt-4 p-5">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-bold">Recently Investigated</h2>
+            <h2 className="text-sm font-semibold">Recently Investigated</h2>
             <p className="mt-1 text-[11px] text-slate-400">
               Your recent token research will appear here.
             </p>
           </div>
-          <Link href="/investigate" className="text-xs font-bold text-blue-600">
+          <Link href="/investigate" className="text-xs font-semibold text-blue-600">
             Explore <ArrowRight className="inline" size={13} />
           </Link>
         </div>

@@ -38,7 +38,7 @@ export function SectionTitle({
 }) {
   return (
     <div className="mb-7">
-      <div className="text-[11px] font-bold uppercase tracking-[.16em] text-blue-600">
+      <div className="text-[11px] font-semibold uppercase tracking-[.16em] text-blue-600">
         {eyebrow}
       </div>
       <h1 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>

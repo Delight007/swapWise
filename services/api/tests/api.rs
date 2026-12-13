@@ -22,6 +22,11 @@ fn test_config() -> AppConfig {
         solana_rpc_url: None,
         coingecko_demo_api_key: None,
         coingecko_base_url: "https://api.coingecko.com/api/v3".to_string(),
+        supabase_url: None,
+        supabase_jwt_secret: None,
+        supabase_service_role_key: None,
+        wallet_session_secret: Some("test-wallet-secret".to_string()),
+        app_domain: "localhost:3000".to_string(),
     }
 }
 
@@ -31,6 +36,8 @@ fn state_without_db() -> AppState {
         db: None,
         solana_rpc: None,
         coingecko: None,
+        http: reqwest::Client::new(),
+        challenges: swapwise_api::auth::wallet::ChallengeStore::new(),
     }
 }
 
@@ -86,6 +93,8 @@ async fn ready_with_unreachable_database_returns_503_envelope() {
         db: Some(pool),
         solana_rpc: None,
         coingecko: None,
+        http: reqwest::Client::new(),
+        challenges: swapwise_api::auth::wallet::ChallengeStore::new(),
     };
     let (status, headers, json) = request("GET", "/ready", None, state).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -259,6 +268,8 @@ fn state_with_rpc(url: String) -> AppState {
         db: None,
         solana_rpc: Some(swapwise_api::providers::solana_rpc::SolanaRpc::new(url)),
         coingecko: None,
+        http: reqwest::Client::new(),
+        challenges: swapwise_api::auth::wallet::ChallengeStore::new(),
     }
 }
 
@@ -496,6 +507,8 @@ fn state_with_coingecko(url: String) -> AppState {
         coingecko: Some(swapwise_api::providers::coingecko::CoinGeckoClient::new(
             url, "test-key",
         )),
+        http: reqwest::Client::new(),
+        challenges: swapwise_api::auth::wallet::ChallengeStore::new(),
     }
 }
 
@@ -767,4 +780,82 @@ async fn risk_returns_evidence_without_score() {
     assert_eq!(json["holderConcentration"]["status"], "unavailable");
     assert_eq!(json["reportedLiquidityAcrossReturnedPoolsUsd"], 1000.0);
     assert!(json.get("score").is_none() && json.get("safetyScore").is_none());
+}
+
+/* ---------- Auth (Milestone: Supabase + wallet) ---------- */
+
+const TEST_WALLET: &str = "So11111111111111111111111111111111111111112";
+
+#[tokio::test]
+async fn wallet_challenge_returns_nonce_and_message() {
+    let (status, _, json) = request(
+        "POST",
+        "/api/v1/auth/wallet/challenge",
+        Some(serde_json::json!({ "address": TEST_WALLET })),
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(json["nonce"].as_str().unwrap().len() >= 16);
+    let msg = json["message"].as_str().unwrap();
+    assert!(msg.contains(&format!("wallet:{TEST_WALLET}")));
+    assert!(msg.contains("domain:localhost:3000"));
+    assert!(msg.contains("nonce:"));
+}
+
+#[tokio::test]
+async fn wallet_challenge_rejects_invalid_address() {
+    let (status, _, json) = request(
+        "POST",
+        "/api/v1/auth/wallet/challenge",
+        Some(serde_json::json!({ "address": "not-an-address" })),
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
+}
+
+#[tokio::test]
+async fn wallet_verify_rejects_unknown_nonce() {
+    let (status, _, json) = request(
+        "POST",
+        "/api/v1/auth/wallet/verify",
+        Some(serde_json::json!({
+            "address": TEST_WALLET,
+            "nonce": "deadbeefdeadbeefdeadbeefdeadbeef",
+            "signature": "sig"
+        })),
+        state_without_db(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["code"], "VALIDATION_ERROR");
+}
+
+#[tokio::test]
+async fn me_requires_auth() {
+    let (status, _, json) = request("GET", "/api/v1/me", None, state_without_db()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(json["error"]["code"], "UNAUTHORIZED");
+}
+
+#[tokio::test]
+async fn watchlist_requires_auth() {
+    let (status, _, json) = request("GET", "/api/v1/watchlist", None, state_without_db()).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(json["error"]["code"], "UNAUTHORIZED");
+}
+
+#[tokio::test]
+async fn me_rejects_garbage_bearer_token() {
+    let app = build_router(state_without_db());
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/me")
+        .header(header::AUTHORIZATION, "Bearer garbage.token.here")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }

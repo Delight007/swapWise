@@ -31,7 +31,7 @@ export function Workspace({ children }: { children: ReactNode }) {
         className={`fixed inset-y-0 left-0 z-50 w-[218px] border-r border-blue-100 bg-white px-4 py-5 transition-transform md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-9 flex items-center justify-between px-1">
-          <Link href="/" className="flex items-center gap-2 text-lg font-extrabold">
+          <Link href="/" className="flex items-center gap-2 text-lg font-bold">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
               »
             </span>
@@ -41,7 +41,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             <X size={18} />
           </button>
         </div>
-        <div className="mb-3 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <div className="mb-3 px-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
           Workspace
         </div>
         <nav className="space-y-1">
@@ -58,7 +58,7 @@ export function Workspace({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="absolute bottom-6 left-5 right-5 rounded-xl bg-blue-50 p-3">
-          <div className="flex items-center gap-2 text-[11px] font-bold">
+          <div className="flex items-center gap-2 text-[11px] font-semibold">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             Solana Network
           </div>
@@ -85,7 +85,7 @@ export function Workspace({ children }: { children: ReactNode }) {
               <Bell size={17} />
             </button>
             <button className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 text-[11px] font-bold text-blue-700">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 text-[11px] font-semibold text-blue-700">
                 JD
               </span>
               <ChevronDown size={13} className="text-slate-400" />
@@ -116,7 +116,7 @@ export function PageHeading({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight md:text-2xl">{title}</h1>
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">{title}</h1>
         <p className="mt-1 text-xs text-slate-500">{description}</p>
       </div>
       {action}
@@ -153,7 +153,7 @@ export function Placeholder({ title, description }: { title: string; description
       <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-600">
         <CircleHelp size={22} />
       </div>
-      <h3 className="text-sm font-bold">{title}</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       <p className="mt-2 max-w-md text-xs leading-5 text-slate-500">{description}</p>
     </div>
   );

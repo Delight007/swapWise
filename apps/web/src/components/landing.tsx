@@ -36,13 +36,13 @@ export function Landing() {
     <main className="app-bg min-h-screen overflow-hidden">
       <header className="sticky top-0 z-30 border-b border-blue-100/70 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[70px] max-w-6xl items-center justify-between px-5">
-          <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+          <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
               <ArrowRight size={19} />
             </span>
             SwapWise
           </Link>
-          <nav className="hidden items-center gap-8 text-xs font-semibold text-slate-600 md:flex">
+          <nav className="hidden items-center gap-8 text-xs font-medium text-slate-600 md:flex">
             <a href="#features">Features</a>
             <a href="#research">Security</a>
             <a href="#research">Resources</a>
@@ -63,7 +63,7 @@ export function Landing() {
           <span className="eyebrow">
             <Activity size={13} /> Solana Token Research Platform
           </span>
-          <h1 className="mt-5 max-w-xl text-[43px] font-extrabold leading-[1.04] tracking-[-.045em] text-[#101a3b] md:text-[58px]">
+          <h1 className="mt-5 max-w-xl text-[43px] font-bold leading-[1.04] tracking-[-.045em] text-[#101a3b] md:text-[58px]">
             Research Smarter.
             <br />
             <span className="text-blue-600">Trade Safer.</span>
@@ -120,7 +120,7 @@ export function Landing() {
         <div className="mx-auto max-w-6xl">
           <div className="mb-7 text-center">
             <span className="eyebrow">Why SwapWise?</span>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight md:text-3xl">
+            <h2 className="mt-3 text-2xl font-bold tracking-tight md:text-3xl">
               Research-First Token Intelligence
             </h2>
             <p className="mt-2 text-sm text-slate-500">
@@ -136,7 +136,7 @@ export function Landing() {
                   <Icon size={25} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold">{title}</h3>
+                  <h3 className="text-sm font-semibold">{title}</h3>
                   <p className="mt-2 text-xs leading-5 text-slate-500">{desc}</p>
                 </div>
                 <ArrowRight className="ml-auto mt-1 shrink-0 text-slate-400" size={16} />
@@ -151,7 +151,7 @@ export function Landing() {
       >
         <div>
           <span className="eyebrow">Transparency First</span>
-          <h2 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight">
+          <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight">
             Transparency is
             <br />
             the product
@@ -160,7 +160,7 @@ export function Landing() {
             Every figure in a SwapWise report carries its source, timestamp and data-quality label —
             verified, calculated, estimated, stale or unavailable.
           </p>
-          <ul className="mt-5 space-y-3 text-xs font-medium text-slate-700">
+          <ul className="mt-5 space-y-3 text-xs text-slate-700">
             {[
               "On-chain facts verified via Solana RPC",
               "Market data sourced from providers",
@@ -188,7 +188,7 @@ export function Landing() {
               {["Overview", "Investigate", "Watchlist", "Activity", "Settings"].map((x, i) => (
                 <div
                   key={x}
-                  className={`rounded-lg px-2 py-2 ${i === 0 ? "bg-blue-50 font-bold text-blue-600" : ""}`}
+                  className={`rounded-lg px-2 py-2 ${i === 0 ? "bg-blue-50 font-medium text-blue-600" : ""}`}
                 >
                   {x}
                 </div>
@@ -197,7 +197,7 @@ export function Landing() {
             <div>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold">Token Overview</p>
+                  <p className="text-xs font-semibold">Token Overview</p>
                   <p className="mt-1 text-[11px] text-slate-500">
                     Sample token · illustrative only
                   </p>
@@ -238,7 +238,7 @@ export function Landing() {
         className="mx-5 mb-8 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-blue-100/80 px-5 py-8 md:mx-auto md:flex md:max-w-6xl md:items-center md:justify-between md:px-10"
       >
         <div>
-          <h2 className="text-xl font-extrabold">Your next swap, understood first.</h2>
+          <h2 className="text-xl font-bold">Your next swap, understood first.</h2>
           <p className="mt-2 text-sm text-slate-600">
             Paste a token address — get a clear report before you sign.
           </p>
@@ -250,7 +250,7 @@ export function Landing() {
       </section>
       <footer className="border-t border-blue-100 bg-white/80 px-5 py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-xs text-slate-500 md:flex-row">
-          <Link href="/" className="text-base font-extrabold text-slate-900">
+          <Link href="/" className="text-base font-bold text-slate-900">
             🔵 SwapWise
           </Link>
           <p>© {new Date().getFullYear()} SwapWise. Research tool — not financial advice.</p>

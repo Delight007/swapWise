@@ -23,6 +23,19 @@ pub struct AppConfig {
     pub coingecko_demo_api_key: Option<String>,
     /// CoinGecko API base URL (default https://api.coingecko.com/api/v3).
     pub coingecko_base_url: String,
+    /// Supabase project URL (e.g. https://<ref>.supabase.co). Required for
+    /// auth JWT verification and admin user provisioning.
+    pub supabase_url: Option<String>,
+    /// Supabase JWT secret (legacy HS256). When unset, ES256 JWKS at
+    /// `{supabase_url}/auth/v1/.well-known/jwks.json` is used instead.
+    pub supabase_jwt_secret: Option<String>,
+    /// Supabase service-role key — backend only, never exposed to frontend.
+    /// Used to provision auth.users rows for wallet-only identities.
+    pub supabase_service_role_key: Option<String>,
+    /// HS256 secret for SwapWise-issued wallet session JWTs.
+    pub wallet_session_secret: Option<String>,
+    /// Public app domain bound into wallet auth challenges.
+    pub app_domain: String,
 }
 
 impl AppConfig {
@@ -68,6 +81,27 @@ impl AppConfig {
                 .map(|u| u.trim().to_string())
                 .filter(|u| !u.is_empty())
                 .unwrap_or_else(|| "https://api.coingecko.com/api/v3".to_string()),
+            supabase_url: env::var("SUPABASE_URL")
+                .ok()
+                .map(|u| u.trim().trim_end_matches('/').to_string())
+                .filter(|u| !u.is_empty()),
+            supabase_jwt_secret: env::var("SUPABASE_JWT_SECRET")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty()),
+            supabase_service_role_key: env::var("SUPABASE_SERVICE_ROLE_KEY")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty()),
+            wallet_session_secret: env::var("WALLET_SESSION_SECRET")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty()),
+            app_domain: env::var("APP_DOMAIN")
+                .ok()
+                .map(|d| d.trim().to_string())
+                .filter(|d| !d.is_empty())
+                .unwrap_or_else(|| "localhost:3000".to_string()),
         })
     }
 }

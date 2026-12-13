@@ -23,7 +23,7 @@ export default function Settings() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`pb-3 text-xs font-bold ${tab === t ? "border-b-2 border-blue-600 text-blue-600" : "text-slate-400"}`}
+            className={`pb-3 text-xs font-medium ${tab === t ? "border-b-2 border-blue-600 text-blue-600" : "text-slate-400"}`}
           >
             {t}
           </button>
@@ -31,7 +31,7 @@ export default function Settings() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <Card className="flex flex-col items-center p-6 text-center">
-          <div className="grid h-20 w-20 place-items-center rounded-full bg-blue-100 text-2xl font-bold text-blue-700">
+          <div className="grid h-20 w-20 place-items-center rounded-full bg-blue-100 text-2xl font-semibold text-blue-700">
             JD
           </div>
           <b className="mt-3 text-sm">John Doe</b>
@@ -39,7 +39,7 @@ export default function Settings() {
           <button className="btn btn-outline mt-4 !py-2">Change Avatar</button>
         </Card>
         <Card className="p-5">
-          <h2 className="text-sm font-bold">{tab} Settings</h2>
+          <h2 className="text-sm font-semibold">{tab} Settings</h2>
           <div className="mt-4 divide-y divide-slate-100">
             {(
               (tab === "Profile"

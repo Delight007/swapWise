@@ -21,7 +21,7 @@ function InvestigationContext() {
   if (!mint) return null;
   return (
     <Card className="mb-4 border-blue-200 bg-blue-50/50 p-4">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-blue-700">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">
         Investigation context
       </p>
       <p className="mt-1 text-xs text-slate-600">
@@ -66,7 +66,7 @@ export default function Investigate() {
       <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-r from-white via-blue-50 to-blue-100/70 p-6 md:p-8">
         <div className="relative z-10 max-w-2xl">
           <span className="eyebrow">Token Discovery</span>
-          <h2 className="mt-3 text-2xl font-extrabold">What token are you researching?</h2>
+          <h2 className="mt-3 text-2xl font-bold">What token are you researching?</h2>
           <p className="mt-2 text-xs text-slate-500">
             Search by token name, symbol or Solana mint address.
           </p>
@@ -80,7 +80,7 @@ export default function Investigate() {
         <div className="absolute right-16 top-16 hidden h-24 w-24 rounded-3xl bg-gradient-to-br from-cyan-300 to-indigo-500 opacity-70 shadow-xl rotate-12 md:block" />
       </div>
       <div className="mt-7">
-        <h3 className="text-sm font-bold">Popular Categories</h3>
+        <h3 className="text-sm font-semibold">Popular Categories</h3>
         <div className="mt-3 flex flex-wrap gap-2">
           {categories.map((c) => (
             <button
@@ -94,7 +94,7 @@ export default function Investigate() {
       </div>
       <div className="mt-8">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold">Trending Tokens</h3>
+          <h3 className="text-sm font-semibold">Trending Tokens</h3>
           <span className="text-[10px] text-slate-400">Provider data not connected</span>
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-3">

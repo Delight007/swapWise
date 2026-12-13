@@ -65,6 +65,11 @@ async fn main() -> anyhow::Result<()> {
                 key.clone(),
             )
         }),
+        http: reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new()),
+        challenges: swapwise_api::auth::wallet::ChallengeStore::new(),
     };
     let app = app::build_router(app_state);
 

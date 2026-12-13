@@ -1,4 +1,6 @@
+pub mod auth;
 pub mod tokens;
+pub mod watchlist;
 
 use axum::routing::{get, post};
 use axum::Router;
@@ -15,6 +17,8 @@ pub fn router() -> Router<AppState> {
         .route("/ping", post(ping))
         .route("/health", get(api_health))
         .merge(tokens::router())
+        .merge(auth::router())
+        .merge(watchlist::router())
 }
 
 /// Minimal smoke endpoint used to exercise the request pipeline

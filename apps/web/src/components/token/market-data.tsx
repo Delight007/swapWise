@@ -168,12 +168,16 @@ export function RecentTrades({ mint, pool }: { mint: string; pool: string | null
       {data.trades.slice(0, 10).map((t, i) => (
         <div key={t.txHash ?? i} className="flex items-center gap-2 text-xs">
           <span
-            className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${t.side === "buy" ? "bg-emerald-50 text-emerald-700" : t.side === "sell" ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-500"}`}
+            className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${t.side === "buy" ? "bg-emerald-50 text-emerald-700" : t.side === "sell" ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-500"}`}
           >
             {t.side ?? "?"}
           </span>
-          <span className="text-slate-600">{t.priceUsd != null ? `$${t.priceUsd}` : "—"}</span>
-          <span className="text-slate-400">{t.amountUsd != null ? fmtUsd(t.amountUsd) : ""}</span>
+          <span className="font-semibold text-slate-600">
+            {t.priceUsd != null ? `$${t.priceUsd}` : "—"}
+          </span>
+          <span className="font-semibold text-slate-400">
+            {t.amountUsd != null ? fmtUsd(t.amountUsd) : ""}
+          </span>
           {t.txHash && (
             <a
               href={`https://solscan.io/tx/${t.txHash}`}
@@ -196,7 +200,7 @@ export function RecentTrades({ mint, pool }: { mint: string; pool: string | null
 export function MarketCard({ mint, pool }: { mint: string; pool: string | null }) {
   return (
     <Card className="p-5">
-      <h3 className="mb-2 text-sm font-bold">Market Data</h3>
+      <h3 className="mb-2 text-sm font-semibold">Market Data</h3>
       <MarketMetrics mint={mint} pool={pool} />
     </Card>
   );
