@@ -119,10 +119,7 @@ fn supabase_validation(alg: Algorithm, issuer: &str) -> Validation {
 /// Verify a Supabase access token. Tries the algorithm declared in the
 /// token header: asymmetric (ES256/RS256/EdDSA) via JWKS, HS256 via the
 /// legacy JWT secret when configured.
-async fn verify_supabase(
-    token: &str,
-    state: &AppState,
-) -> ApiResult<AuthUser> {
+async fn verify_supabase(token: &str, state: &AppState) -> ApiResult<AuthUser> {
     let header = decode_header(token).map_err(|_| AppError::Unauthorized)?;
     let issuer = state
         .config
@@ -134,7 +131,11 @@ async fn verify_supabase(
     // Asymmetric path — JWKS.
     if matches!(
         header.alg,
-        Algorithm::ES256 | Algorithm::ES384 | Algorithm::RS256 | Algorithm::PS256 | Algorithm::EdDSA
+        Algorithm::ES256
+            | Algorithm::ES384
+            | Algorithm::RS256
+            | Algorithm::PS256
+            | Algorithm::EdDSA
     ) {
         let kid = header.kid.ok_or(AppError::Unauthorized)?;
         for force in [false, true] {
@@ -163,12 +164,9 @@ async fn verify_supabase(
         if let Some(secret) = &state.config.supabase_jwt_secret {
             let mut val = Validation::new(Algorithm::HS256);
             val.set_issuer(&[issuer.as_str()]);
-            let data = decode::<SupabaseClaims>(
-                token,
-                &DecodingKey::from_secret(secret.as_bytes()),
-                &val,
-            )
-            .map_err(|_| AppError::Unauthorized)?;
+            let data =
+                decode::<SupabaseClaims>(token, &DecodingKey::from_secret(secret.as_bytes()), &val)
+                    .map_err(|_| AppError::Unauthorized)?;
             return Ok(AuthUser {
                 user_id: data.claims.sub,
                 wallet_address: None,

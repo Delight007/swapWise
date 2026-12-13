@@ -859,3 +859,83 @@ async fn me_rejects_garbage_bearer_token() {
     let res = app.oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn wallet_session_token_accepted_by_middleware() {
+    // Craft a valid wallet-session JWT (HS256, iss=swapwise-wallet).
+    let now = time::OffsetDateTime::now_utc().unix_timestamp() as usize;
+    let claims = serde_json::json!({
+        "sub": "wallet:So11111111111111111111111111111111111111112",
+        "wallet": "So11111111111111111111111111111111111111112",
+        "iss": "swapwise-wallet",
+        "iat": now,
+        "exp": now + 3600
+    });
+    let token = jsonwebtoken::encode(
+        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
+        &claims,
+        &jsonwebtoken::EncodingKey::from_secret(b"test-wallet-secret"),
+    )
+    .unwrap();
+    let app = build_router(state_without_db());
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/me")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    // Token is valid → passes auth, fails later at DB lookup (no DB in test).
+    assert_ne!(res.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn expired_wallet_token_rejected() {
+    let now = time::OffsetDateTime::now_utc().unix_timestamp() as usize;
+    let claims = serde_json::json!({
+        "sub": "wallet:x", "wallet": "x", "iss": "swapwise-wallet",
+        "iat": now - 7200, "exp": now - 3600
+    });
+    let token = jsonwebtoken::encode(
+        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
+        &claims,
+        &jsonwebtoken::EncodingKey::from_secret(b"test-wallet-secret"),
+    )
+    .unwrap();
+    let (status, _, _) = {
+        let app = build_router(state_without_db());
+        let req = Request::builder()
+            .method("GET")
+            .uri("/api/v1/me")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        (res.status(), (), ())
+    };
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn wallet_token_wrong_issuer_rejected() {
+    let now = time::OffsetDateTime::now_utc().unix_timestamp() as usize;
+    let claims = serde_json::json!({
+        "sub": "x", "wallet": "x", "iss": "evil-issuer",
+        "iat": now, "exp": now + 3600
+    });
+    let token = jsonwebtoken::encode(
+        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
+        &claims,
+        &jsonwebtoken::EncodingKey::from_secret(b"test-wallet-secret"),
+    )
+    .unwrap();
+    let app = build_router(state_without_db());
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/me")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+}

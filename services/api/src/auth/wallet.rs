@@ -136,3 +136,55 @@ fn now_secs() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    fn keypair() -> (SigningKey, String) {
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let pk = sk.verifying_key().to_bytes();
+        (sk, bs58::encode(pk).into_string())
+    }
+
+    #[test]
+    fn challenge_is_single_use_and_domain_bound() {
+        let store = ChallengeStore::new();
+        let ch = store.issue("addr", "app.example.com");
+        assert!(ch.message.contains("domain:app.example.com"));
+        assert!(ch.message.contains("wallet:addr"));
+        // First consume succeeds, second fails (replay protection).
+        assert!(store.consume(&ch.nonce).is_ok());
+        assert!(store.consume(&ch.nonce).is_err());
+    }
+
+    #[test]
+    fn challenge_unknown_nonce_rejected() {
+        let store = ChallengeStore::new();
+        assert!(store.consume("nonexistent").is_err());
+    }
+
+    #[test]
+    fn valid_signature_verifies() {
+        let (sk, addr) = keypair();
+        let msg = "swapwise.auth\ntest";
+        let sig = sk.sign(msg.as_bytes());
+        let sig_b58 = bs58::encode(sig.to_bytes()).into_string();
+        assert!(verify_signature(&addr, msg, &sig_b58).is_ok());
+    }
+
+    #[test]
+    fn wrong_message_signature_fails() {
+        let (sk, addr) = keypair();
+        let sig = sk.sign(b"other message");
+        let sig_b58 = bs58::encode(sig.to_bytes()).into_string();
+        assert!(verify_signature(&addr, "expected", &sig_b58).is_err());
+    }
+
+    #[test]
+    fn invalid_address_rejected() {
+        assert!(validate_wallet_address("0OIl").is_err());
+        assert!(validate_wallet_address(&bs58::encode([0u8; 31]).into_string()).is_err());
+    }
+}

@@ -71,6 +71,14 @@ pub struct LinkWalletRequest {
     pub signature: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnlinkWalletRequest {
+    pub address: String,
+    pub nonce: String,
+    pub signature: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchlistItemDto {

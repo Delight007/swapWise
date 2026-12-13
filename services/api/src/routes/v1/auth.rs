@@ -4,8 +4,8 @@
 //! the Rust API only verifies the resulting JWTs and manages wallet
 //! identities + account data.
 
-use axum::extract::{Path, State};
-use axum::routing::{delete, get, post};
+use axum::extract::State;
+use axum::routing::{get, post};
 use axum::Router;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use serde::Serialize;
@@ -27,7 +27,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/wallet/verify", post(wallet_verify))
         .route("/me", get(me))
         .route("/me/wallets", post(link_wallet))
-        .route("/me/wallets/{address}", delete(unlink_wallet))
+        .route("/me/wallets/unlink", post(unlink_wallet))
 }
 
 fn require_wallet_auth(state: &AppState) -> ApiResult<()> {
@@ -72,7 +72,7 @@ fn issue_wallet_token(state: &AppState, user_id: &str, wallet: &str) -> ApiResul
         .as_ref()
         .ok_or_else(|| AppError::ProviderUnavailable("Wallet auth not configured.".into()))?;
     let now = OffsetDateTime::now_utc().unix_timestamp() as usize;
-    let exp = now + 7 * 24 * 3600; // 7 days
+    let exp = now + 24 * 3600; // 24h — short-lived; wallet re-signs to refresh
     let claims = WalletSessionClaims {
         sub: user_id.to_string(),
         wallet: wallet.to_string(),
@@ -91,10 +91,10 @@ fn issue_wallet_token(state: &AppState, user_id: &str, wallet: &str) -> ApiResul
 
 /// Look up the auth.users.id linked to a wallet address, if any.
 async fn user_id_for_wallet(state: &AppState, address: &str) -> ApiResult<Option<String>> {
-    let db = state
-        .db
-        .as_ref()
-        .ok_or_else(|| AppError::Database(anyhow::anyhow!("Database is not configured.")))?;
+    // No DB → treat every wallet as unlinked (wallet-only session still works).
+    let Some(db) = state.db.as_ref() else {
+        return Ok(None);
+    };
     let row = sqlx::query("select user_id from public.user_wallets where address = $1")
         .bind(address)
         .fetch_optional(db)
@@ -235,20 +235,29 @@ async fn link_wallet(
     ))
 }
 
+/// Unlink a wallet — requires a fresh signature challenge, same as linking.
 async fn unlink_wallet(
     State(state): State<AppState>,
     AuthExtractor(user): AuthExtractor,
-    Path(address): Path<String>,
+    ApiJson(body): ApiJson<UnlinkWalletRequest>,
 ) -> ApiResult<axum::Json<serde_json::Value>> {
-    let uid = uuid::Uuid::parse_str(&user.user_id)
-        .map_err(|_| AppError::Validation("Wallet-only sessions cannot manage wallets.".into()))?;
+    require_wallet_auth(&state)?;
+    let uid = uuid::Uuid::parse_str(&user.user_id).map_err(|_| AppError::Forbidden)?;
     let db = state
         .db
         .as_ref()
         .ok_or_else(|| AppError::Database(anyhow::anyhow!("Database is not configured.")))?;
+
+    validate_wallet_address(&body.address)?;
+    let ch = state.challenges.consume(&body.nonce)?;
+    if ch.address != body.address {
+        return Err(AppError::Validation("Challenge address mismatch.".into()));
+    }
+    verify_signature(&body.address, &ch.message, &body.signature)?;
+
     let res = sqlx::query("delete from public.user_wallets where user_id = $1 and address = $2")
         .bind(uid)
-        .bind(&address)
+        .bind(&body.address)
         .execute(db)
         .await
         .map_err(|e| AppError::Database(anyhow::anyhow!("db: {e}")))?;

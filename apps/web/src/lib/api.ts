@@ -184,8 +184,12 @@ export async function linkWallet(
   return data;
 }
 
-export async function unlinkWallet(address: string): Promise<{ unlinked: boolean }> {
-  const { data } = await http.delete(`/me/wallets/${encodeURIComponent(address)}`);
+export async function unlinkWallet(
+  address: string,
+  nonce: string,
+  signature: string,
+): Promise<{ unlinked: boolean }> {
+  const { data } = await http.post("/me/wallets/unlink", { address, nonce, signature });
   return data;
 }
 
