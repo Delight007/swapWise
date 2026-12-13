@@ -16,9 +16,9 @@ use crate::dto::token::{SearchPool, TokenSearchCandidate};
 use crate::errors::AppError;
 use crate::utils::validation::is_solana_mint_address;
 
-const SEARCH_PATH: &str = "/onchain/search/pools?include=base_token,quote_token,dex";
+const SEARCH_PATH: &str = "/onchain/search/pools";
 
-/// CoinGecko Demo client. `api_key` goes in the `x-cg-demo-api-key` header —
+/// CoinGecko client. `api_key` goes in the `x-cg-pro-api-key` header —
 /// never in the URL, never logged.
 pub struct CoinGeckoClient {
     client: reqwest::Client,
@@ -61,7 +61,9 @@ impl CoinGeckoClient {
         let resp = self
             .client
             .get(&url)
-            .header("x-cg-demo-api-key", &self.api_key)
+            .header("x-cg-pro-api-key", &self.api_key)
+            .header("accept", "application/json")
+            .header("user-agent", "swapwise-api/0.1")
             .send()
             .await
             .map_err(|e| {
@@ -439,7 +441,9 @@ impl CoinGeckoClient {
         let resp = self
             .client
             .get(&url)
-            .header("x-cg-demo-api-key", &self.api_key)
+            .header("x-cg-pro-api-key", &self.api_key)
+            .header("accept", "application/json")
+            .header("user-agent", "swapwise-api/0.1")
             .send()
             .await
             .map_err(|e| {
@@ -603,7 +607,9 @@ impl CoinGeckoClient {
         let resp = self
             .client
             .get(url)
-            .header("x-cg-demo-api-key", &self.api_key)
+            .header("x-cg-pro-api-key", &self.api_key)
+            .header("accept", "application/json")
+            .header("user-agent", "swapwise-api/0.1")
             .send()
             .await
             .map_err(|e| {
