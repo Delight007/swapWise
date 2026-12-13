@@ -1,18 +1,24 @@
 //! JWT verification for Supabase access tokens and SwapWise wallet sessions.
 //!
-//! Supabase tokens are verified via JWKS (ES256) fetched once from
-//! `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, or via the legacy
-//! `SUPABASE_JWT_SECRET` (HS256) when configured. Wallet sessions are
-//! SwapWise-issued HS256 JWTs (`iss: swapwise-wallet`) verified with
-//! `WALLET_SESSION_SECRET`.
+//! Supabase tokens are verified against the project JWKS
+//! (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`) — ES256/P-256 for
+//! current projects, with legacy HS256 (`SUPABASE_JWT_SECRET`) still
+//! accepted for not-yet-expired tokens. The JWKS is cached with a TTL and
+//! re-fetched once when an unknown `kid` is seen, so key rotation is
+//! handled without restart. Issuer, expiry and `sub` are validated.
+//!
+//! Wallet sessions are SwapWise-issued HS256 JWTs (`iss: swapwise-wallet`)
+//! verified with `WALLET_SESSION_SECRET`.
+
+use std::time::{Duration, Instant};
 
 use axum::extract::{FromRef, FromRequestParts};
-use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
-use axum::http::HeaderMap;
-use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
+use axum::http::{header::AUTHORIZATION, HeaderMap};
+use jsonwebtoken::jwk::JwkSet;
+use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
-use tokio::sync::OnceCell;
+use tokio::sync::Mutex;
 
 use crate::errors::{ApiResult, AppError};
 use crate::state::AppState;
@@ -20,8 +26,8 @@ use crate::state::AppState;
 /// Authenticated principal resolved from a Bearer token.
 #[derive(Debug, Clone)]
 pub struct AuthUser {
-    /// `auth.users.id` for Supabase sessions; `wallet:<address>` for
-    /// wallet-only sessions that have not been linked to an account.
+    /// `auth.users.id` for Supabase sessions; `wallet:<address>` or the
+    /// linked user id for wallet sessions.
     pub user_id: String,
     /// Linked Solana wallet address when the session is wallet-backed.
     pub wallet_address: Option<String>,
@@ -30,34 +36,42 @@ pub struct AuthUser {
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
 struct SupabaseClaims {
     sub: String,
+    // `iss`/`exp` are enforced by `Validation`, not read directly.
+    #[allow(dead_code)]
+    iss: String,
+    #[allow(dead_code)]
     exp: usize,
     #[serde(default)]
+    #[allow(dead_code)]
     email: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(dead_code)]
 struct WalletClaims {
     sub: String,
-    exp: usize,
     wallet: String,
+    #[allow(dead_code)]
+    exp: usize,
 }
 
-static JWKS: OnceCell<jsonwebtoken::jwk::JwkSet> = OnceCell::const_new();
+const JWKS_TTL: Duration = Duration::from_secs(600);
 
-async fn get_jwks(state: &AppState) -> ApiResult<jsonwebtoken::jwk::JwkSet> {
+struct JwksCache {
+    jwks: Option<JwkSet>,
+    fetched_at: Option<Instant>,
+}
+
+static JWKS_CACHE: Mutex<Option<JwksCache>> = Mutex::const_new(None);
+
+async fn fetch_jwks(state: &AppState) -> ApiResult<JwkSet> {
     let url = state
         .config
         .supabase_url
         .as_deref()
         .map(|u| format!("{u}/auth/v1/.well-known/jwks.json"))
         .ok_or_else(|| AppError::ProviderUnavailable("Supabase is not configured.".into()))?;
-    if let Some(jwks) = JWKS.get() {
-        return Ok(jwks.clone());
-    }
     let resp = state
         .providers_http()
         .get(&url)
@@ -69,29 +83,117 @@ async fn get_jwks(state: &AppState) -> ApiResult<jsonwebtoken::jwk::JwkSet> {
             "Supabase JWKS fetch failed.".into(),
         ));
     }
-    let jwks: jsonwebtoken::jwk::JwkSet = resp
-        .json()
+    resp.json::<JwkSet>()
         .await
-        .map_err(|_| AppError::InvalidProviderResponse("Malformed JWKS response.".into()))?;
-    let _ = JWKS.set(jwks.clone());
+        .map_err(|_| AppError::InvalidProviderResponse("Malformed JWKS response.".into()))
+}
+
+/// Return cached JWKS, refreshing when stale. `force` bypasses the TTL —
+/// used after an unknown-`kid` miss so rotation is picked up immediately.
+async fn get_jwks(state: &AppState, force: bool) -> ApiResult<JwkSet> {
+    {
+        let guard = JWKS_CACHE.lock().await;
+        if let Some(cache) = guard.as_ref() {
+            if let (Some(jwks), Some(at)) = (&cache.jwks, cache.fetched_at) {
+                if !force && at.elapsed() < JWKS_TTL {
+                    return Ok(jwks.clone());
+                }
+            }
+        }
+    }
+    let jwks = fetch_jwks(state).await?;
+    let mut guard = JWKS_CACHE.lock().await;
+    *guard = Some(JwksCache {
+        jwks: Some(jwks.clone()),
+        fetched_at: Some(Instant::now()),
+    });
     Ok(jwks)
 }
 
-/// Extract and verify the Bearer token. Tries the wallet-session secret
-/// first (issuer `swapwise-wallet`), then Supabase JWT verification.
+fn supabase_validation(alg: Algorithm, issuer: &str) -> Validation {
+    let mut val = Validation::new(alg);
+    val.set_issuer(&[issuer]);
+    val // aud varies per client — validated by Supabase at issuance
+}
+
+/// Verify a Supabase access token. Tries the algorithm declared in the
+/// token header: asymmetric (ES256/RS256/EdDSA) via JWKS, HS256 via the
+/// legacy JWT secret when configured.
+async fn verify_supabase(
+    token: &str,
+    state: &AppState,
+) -> ApiResult<AuthUser> {
+    let header = decode_header(token).map_err(|_| AppError::Unauthorized)?;
+    let issuer = state
+        .config
+        .supabase_url
+        .as_deref()
+        .map(|u| format!("{u}/auth/v1"))
+        .unwrap_or_default();
+
+    // Asymmetric path — JWKS.
+    if matches!(
+        header.alg,
+        Algorithm::ES256 | Algorithm::ES384 | Algorithm::RS256 | Algorithm::PS256 | Algorithm::EdDSA
+    ) {
+        let kid = header.kid.ok_or(AppError::Unauthorized)?;
+        for force in [false, true] {
+            let jwks = get_jwks(state, force).await?;
+            if let Some(jwk) = jwks.find(&kid) {
+                let key = DecodingKey::from_jwk(jwk).map_err(|_| AppError::Unauthorized)?;
+                let data = decode::<SupabaseClaims>(
+                    token,
+                    &key,
+                    &supabase_validation(header.alg, &issuer),
+                )
+                .map_err(|_| AppError::Unauthorized)?;
+                return Ok(AuthUser {
+                    user_id: data.claims.sub,
+                    wallet_address: None,
+                    wallet_session: false,
+                });
+            }
+            // Unknown kid → force-refresh once for rotation, then give up.
+        }
+        return Err(AppError::Unauthorized);
+    }
+
+    // HS256 legacy path — only when the shared secret is configured.
+    if header.alg == Algorithm::HS256 {
+        if let Some(secret) = &state.config.supabase_jwt_secret {
+            let mut val = Validation::new(Algorithm::HS256);
+            val.set_issuer(&[issuer.as_str()]);
+            let data = decode::<SupabaseClaims>(
+                token,
+                &DecodingKey::from_secret(secret.as_bytes()),
+                &val,
+            )
+            .map_err(|_| AppError::Unauthorized)?;
+            return Ok(AuthUser {
+                user_id: data.claims.sub,
+                wallet_address: None,
+                wallet_session: false,
+            });
+        }
+    }
+
+    Err(AppError::Unauthorized)
+}
+
+/// Extract and verify the Bearer token. Wallet-session JWTs are tried
+/// first (issuer `swapwise-wallet`), then Supabase verification.
 pub async fn authenticate(headers: &HeaderMap, state: &AppState) -> ApiResult<AuthUser> {
     let token = headers
         .get(AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
-        .ok_or_else(|| AppError::Unauthorized)?
+        .ok_or(AppError::Unauthorized)?
         .trim()
         .to_string();
     if token.is_empty() {
         return Err(AppError::Unauthorized);
     }
 
-    // 1) Wallet session JWT (HS256, our secret).
     if let Some(secret) = &state.config.wallet_session_secret {
         let mut val = Validation::new(Algorithm::HS256);
         val.set_issuer(&["swapwise-wallet"]);
@@ -106,38 +208,7 @@ pub async fn authenticate(headers: &HeaderMap, state: &AppState) -> ApiResult<Au
         }
     }
 
-    // 2) Supabase JWT — ES256 via JWKS, or HS256 via JWT secret.
-    if let Some(secret) = &state.config.supabase_jwt_secret {
-        let mut val = Validation::new(Algorithm::HS256);
-        val.validate_aud = false;
-        let data =
-            decode::<SupabaseClaims>(&token, &DecodingKey::from_secret(secret.as_bytes()), &val)
-                .map_err(|_| AppError::Unauthorized)?;
-        return Ok(AuthUser {
-            user_id: data.claims.sub,
-            wallet_address: None,
-            wallet_session: false,
-        });
-    }
-
-    if state.config.supabase_url.is_some() {
-        let jwks = get_jwks(state).await?;
-        let header = jsonwebtoken::decode_header(&token).map_err(|_| AppError::Unauthorized)?;
-        let kid = header.kid.ok_or_else(|| AppError::Unauthorized)?;
-        let jwk = jwks.find(&kid).ok_or_else(|| AppError::Unauthorized)?;
-        let key = DecodingKey::from_jwk(jwk).map_err(|_| AppError::Unauthorized)?;
-        let mut val = Validation::new(Algorithm::ES256);
-        val.validate_aud = false;
-        let data =
-            decode::<SupabaseClaims>(&token, &key, &val).map_err(|_| AppError::Unauthorized)?;
-        return Ok(AuthUser {
-            user_id: data.claims.sub,
-            wallet_address: None,
-            wallet_session: false,
-        });
-    }
-
-    Err(AppError::Unauthorized)
+    verify_supabase(&token, state).await
 }
 
 /// Axum extractor — resolves `AuthUser` from the `Authorization` header.
