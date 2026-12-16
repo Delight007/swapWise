@@ -193,6 +193,16 @@ export async function unlinkWallet(
   return data;
 }
 
+export interface ApiStatus {
+  providers: { coingecko: boolean; solanaRpc: boolean };
+  features: { database: boolean; walletAuth: boolean; supabaseAuth: boolean };
+}
+
+export async function getApiStatus(): Promise<ApiStatus> {
+  const { data } = await http.get<ApiStatus>("/status");
+  return data;
+}
+
 export async function getWatchlist(): Promise<Watchlist> {
   const { data } = await http.get<Watchlist>("/watchlist");
   return data;

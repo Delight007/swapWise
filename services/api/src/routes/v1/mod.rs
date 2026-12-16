@@ -2,6 +2,7 @@ pub mod auth;
 pub mod tokens;
 pub mod watchlist;
 
+use axum::extract::State;
 use axum::routing::{get, post};
 use axum::Router;
 use serde_json::{json, Value};
@@ -16,6 +17,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/ping", post(ping))
         .route("/health", get(api_health))
+        .route("/status", get(api_status))
         .merge(tokens::router())
         .merge(auth::router())
         .merge(watchlist::router())
@@ -29,6 +31,21 @@ async fn ping(ApiJson(body): ApiJson<Value>) -> ApiResult<axum::Json<Value>> {
 
 async fn api_health() -> ApiResult<axum::Json<Value>> {
     Ok(axum::Json(json!({ "status": "ok", "namespace": "v1" })))
+}
+
+/// Public provider/configuration status — booleans only, never secrets.
+async fn api_status(State(state): State<AppState>) -> ApiResult<axum::Json<Value>> {
+    Ok(axum::Json(json!({
+        "providers": {
+            "coingecko": state.coingecko.is_some(),
+            "solanaRpc": state.solana_rpc.is_some(),
+        },
+        "features": {
+            "database": state.db.is_some(),
+            "walletAuth": state.config.wallet_session_secret.is_some(),
+            "supabaseAuth": state.config.supabase_url.is_some(),
+        }
+    })))
 }
 
 fn utc_now() -> String {

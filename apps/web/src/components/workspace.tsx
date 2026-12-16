@@ -1,20 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Bell,
   ChevronDown,
   CircleHelp,
   LayoutDashboard,
+  LogOut,
   Menu,
   Search,
   Settings,
   Star,
+  UserRound,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useAuth } from "@/lib/auth";
 const nav = [
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/investigate", label: "Investigate", icon: Search },
@@ -22,6 +25,105 @@ const nav = [
   { href: "/activity", label: "Activity", icon: Activity },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+function userInitials(name: string | null, email: string | null, wallet: string | null): string {
+  const src = name || email || wallet || "?";
+  return src
+    .split(/[\s@.…]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+}
+
+function AccountMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { user, walletSession, accessToken, signOut } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const name =
+    (user?.user_metadata?.display_name as string | undefined) ??
+    (user?.user_metadata?.full_name as string | undefined) ??
+    user?.email ??
+    (walletSession
+      ? `Wallet ${walletSession.walletAddress.slice(0, 4)}…${walletSession.walletAddress.slice(-4)}`
+      : null);
+  const email = user?.email ?? null;
+  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+  const signedIn = Boolean(accessToken);
+
+  async function onSignOut() {
+    setOpen(false);
+    await signOut();
+    router.push("/");
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        className="flex items-center gap-2"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+        ) : (
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 text-[11px] font-semibold text-blue-700">
+            {userInitials(name, email, walletSession?.walletAddress ?? null)}
+          </span>
+        )}
+        <ChevronDown size={13} className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-slate-100 bg-white py-1 shadow-xl">
+          <div className="border-b border-slate-100 px-4 py-3">
+            <b className="block truncate text-xs">{name ?? "Account"}</b>
+            <span className="mt-0.5 block truncate text-[10px] text-slate-400">
+              {email ?? (walletSession ? "Wallet session" : "Not signed in")}
+            </span>
+          </div>
+          {signedIn ? (
+            <>
+              <Link
+                href="/settings"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50"
+              >
+                <UserRound size={14} /> Profile & Settings
+              </Link>
+              <button
+                onClick={onSignOut}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-red-600 hover:bg-red-50"
+              >
+                <LogOut size={14} /> Sign out
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-4 py-2.5 text-xs text-blue-600 hover:bg-blue-50"
+            >
+              <UserRound size={14} /> Sign in
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Workspace({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -84,12 +186,7 @@ export function Workspace({ children }: { children: ReactNode }) {
             <button aria-label="Notifications" className="text-slate-500">
               <Bell size={17} />
             </button>
-            <button className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 text-[11px] font-semibold text-blue-700">
-                JD
-              </span>
-              <ChevronDown size={13} className="text-slate-400" />
-            </button>
+            <AccountMenu />
           </div>
         </header>
         <main className="mx-auto max-w-[1440px] p-4 md:p-7">{children}</main>

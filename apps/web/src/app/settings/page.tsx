@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   LockKeyhole,
@@ -7,14 +8,46 @@ import {
   Wallet,
   ShieldCheck,
   ChevronRight,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 import { Workspace, PageHeading } from "@/components/workspace";
-import { Card } from "@/components/ui";
+import { Card, Button } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+
+function initials(name: string | null, email: string | null): string {
+  const src = name || email || "?";
+  return src
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+}
+
 export default function Settings() {
   const [tab, setTab] = useState("Profile");
   const [alerts, setAlerts] = useState(true);
   const tabs = ["Profile", "Preferences", "Security", "Notifications"];
+  const { user, walletSession, accessToken, signOut } = useAuth();
+  const router = useRouter();
+
+  const displayName =
+    (user?.user_metadata?.display_name as string | undefined) ??
+    (user?.user_metadata?.full_name as string | undefined) ??
+    user?.email ??
+    (walletSession ? `Wallet ${walletSession.walletAddress.slice(0, 4)}…${walletSession.walletAddress.slice(-4)}` : null);
+  const email = user?.email ?? null;
+  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+  const walletAddr = walletSession?.walletAddress ?? null;
+
+  async function onSignOut() {
+    await signOut();
+    router.push("/");
+  }
+
+  const signedIn = Boolean(accessToken);
+
   return (
     <Workspace>
       <PageHeading title="Profile & Settings" description="Manage your account and preferences." />
@@ -31,27 +64,51 @@ export default function Settings() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <Card className="flex flex-col items-center p-6 text-center">
-          <div className="grid h-20 w-20 place-items-center rounded-full bg-blue-100 text-2xl font-semibold text-blue-700">
-            JD
-          </div>
-          <b className="mt-3 text-sm">John Doe</b>
-          <span className="mt-1 text-xs text-slate-400">john@example.com</span>
-          <button className="btn btn-outline mt-4 !py-2">Change Avatar</button>
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
+          ) : (
+            <div className="grid h-20 w-20 place-items-center rounded-full bg-blue-100 text-2xl font-semibold text-blue-700">
+              {initials(displayName, email)}
+            </div>
+          )}
+          <b className="mt-3 text-sm">{displayName ?? "Not signed in"}</b>
+          <span className="mt-1 text-xs text-slate-400">
+            {email ?? (walletSession ? "Wallet session" : "—")}
+          </span>
+          {signedIn && (
+            <Button variant="outline" className="mt-4 !py-2" onClick={onSignOut}>
+              <LogOut size={13} /> Sign out
+            </Button>
+          )}
         </Card>
         <Card className="p-5">
           <h2 className="text-sm font-semibold">{tab} Settings</h2>
+          {!signedIn && (
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              You are not signed in —{" "}
+              <a className="font-semibold underline" href="/login">
+                sign in
+              </a>{" "}
+              to manage your account.
+            </p>
+          )}
           <div className="mt-4 divide-y divide-slate-100">
             {(
               (tab === "Profile"
                 ? [
-                    ["Email Address", "john@example.com", UserRound],
-                    ["Password", "Manage password", LockKeyhole],
-                    ["Connected Wallets", "No wallet connected", Wallet],
+                    ["Email Address", email ?? "Not available", UserRound],
+                    [
+                      "Sign-in method",
+                      walletSession && !user ? "Solana wallet" : user?.app_metadata?.provider ?? "Email",
+                      ShieldCheck,
+                    ],
+                    ["Connected Wallet", walletAddr ? `${walletAddr.slice(0, 6)}…${walletAddr.slice(-4)}` : "No wallet connected", Wallet],
                   ]
                 : tab === "Security"
                   ? [
-                      ["Two-Factor Authentication", "Not configured", ShieldCheck],
-                      ["Connected Wallets", "No wallet connected", Wallet],
+                      ["Session type", walletSession ? "Wallet session (24h)" : "Supabase session", LockKeyhole],
+                      ["Connected Wallet", walletAddr ? `${walletAddr.slice(0, 6)}…${walletAddr.slice(-4)}` : "No wallet connected", Wallet],
                     ]
                   : tab === "Notifications"
                     ? [["Email notifications", alerts ? "Enabled" : "Disabled", Bell]]
@@ -81,9 +138,6 @@ export default function Settings() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[10px] text-slate-400">
-            Settings are a frontend preview. Account services are not connected.
-          </p>
         </Card>
       </div>
     </Workspace>

@@ -2,9 +2,32 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, BarChart3 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, BarChart3, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { walletSignIn, walletAvailable } from "@/lib/wallet";
+
+function GoogleIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.17 3.57-8.81Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56v-3.1H1.29a12 12 0 0 0 0 10.76l3.98-3.1Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.6 4.58 1.8l3.44-3.44A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.29 6.62l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77Z"
+      />
+    </svg>
+  );
+}
 
 export default function Login() {
   const [show, setShow] = useState(false);
@@ -74,7 +97,7 @@ export default function Login() {
             <label className="block text-xs font-semibold">
               Email Address
               <div className="relative mt-2">
-                <Mail className="absolute left-3 top-3 text-slate-400" size={15} />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                 <input
                   required
                   type="email"
@@ -88,7 +111,7 @@ export default function Login() {
             <label className="block text-xs font-semibold">
               Password
               <div className="relative mt-2">
-                <LockKeyhole className="absolute left-3 top-3 text-slate-400" size={15} />
+                <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                 <input
                   required
                   type={show ? "text" : "password"}
@@ -100,7 +123,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShow(!show)}
-                  className="absolute right-3 top-3 text-slate-400"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
                 >
                   {show ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -125,16 +148,16 @@ export default function Login() {
             <span className="h-px flex-1 bg-slate-200" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <button className="btn btn-outline" onClick={onGoogle} disabled={!configured}>
-              Google
+            <button className="btn btn-outline flex items-center justify-center gap-2" onClick={onGoogle} disabled={!configured}>
+              <GoogleIcon /> Google
             </button>
             <button
-              className="btn btn-outline"
+              className="btn btn-outline flex items-center justify-center gap-2"
               onClick={onWallet}
               disabled={busy || !walletAvailable()}
               title={walletAvailable() ? "" : "Install Phantom wallet"}
             >
-              Wallet
+              <Wallet size={15} /> Wallet
             </button>
           </div>
           {!walletAvailable() && (

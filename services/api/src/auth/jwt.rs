@@ -142,19 +142,25 @@ async fn verify_supabase(token: &str, state: &AppState) -> ApiResult<AuthUser> {
             let jwks = get_jwks(state, force).await?;
             if let Some(jwk) = jwks.find(&kid) {
                 let key = DecodingKey::from_jwk(jwk).map_err(|_| AppError::Unauthorized)?;
-                let data = decode::<SupabaseClaims>(
+                match decode::<SupabaseClaims>(
                     token,
                     &key,
                     &supabase_validation(header.alg, &issuer),
-                )
-                .map_err(|_| AppError::Unauthorized)?;
-                return Ok(AuthUser {
-                    user_id: data.claims.sub,
-                    wallet_address: None,
-                    wallet_session: false,
-                });
+                ) {
+                    Ok(data) => {
+                        return Ok(AuthUser {
+                            user_id: data.claims.sub,
+                            wallet_address: None,
+                            wallet_session: false,
+                        });
+                    }
+                    Err(e) => {
+                        eprintln!("[jwt-debug] supabase decode failed: {e:?} iss={issuer}");
+                    }
+                }
+            } else {
+                eprintln!("[jwt-debug] kid {kid} not in jwks (force={force})");
             }
-            // Unknown kid → force-refresh once for rotation, then give up.
         }
         return Err(AppError::Unauthorized);
     }

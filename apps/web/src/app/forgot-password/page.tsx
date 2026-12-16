@@ -52,7 +52,7 @@ export default function ForgotPassword() {
             <label className="block text-xs font-semibold">
               Email Address
               <div className="relative mt-2">
-                <Mail className="absolute left-3 top-3 text-slate-400" size={15} />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                 <input
                   required
                   type="email"
