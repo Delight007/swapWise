@@ -21,11 +21,23 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-jakarta), "Plus Jakarta Sans", Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3,
+h4,
+.brand-word {
+  font-family: var(--font-sora), "Sora", var(--font-inter), sans-serif;
+  letter-spacing: -0.01em;
 }
 b,
 strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 a {
   color: inherit;
@@ -107,15 +119,27 @@ button {
   align-items: center;
   gap: 12px;
   border-radius: 10px;
-  padding: 10px 11px;
-  color: #52617d;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 10px 12px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
-.sidebar-link.active,
 .sidebar-link:hover {
-  background: #eaf1ff;
-  color: #1d5ce6;
+  background: linear-gradient(90deg, #eaf1ff 0%, #f4f8ff 100%);
+  color: #1d4ed8;
+  transform: translateX(3px);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.1);
+}
+.sidebar-link.active {
+  background: linear-gradient(90deg, #dbe7ff 0%, #eef4ff 100%);
+  color: #1d4ed8;
+  box-shadow: inset 3px 0 0 #2563eb;
 }
 .metric {
   border: 1px solid var(--line);
@@ -130,4 +154,36 @@ button {
   background-size:
     100% 42px,
     70px 100%;
+}
+
+/* Auth splash — animated logo mark */
+@keyframes splash-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.04); }
+}
+@keyframes splash-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes splash-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.splash-logo {
+  animation: splash-float 1.6s ease-in-out infinite;
+}
+.splash-ring {
+  animation: splash-ring 1.8s ease-out infinite;
+}
+.splash-text {
+  animation: splash-fade 0.6s ease-out both;
+}
+
+/* Icon-padded fields: .field's shorthand padding would otherwise override
+   Tailwind's pl-9/pr-10 utilities (unlayered CSS wins over @layer utilities). */
+.field.pl-9 {
+  padding-left: 2.5rem;
+}
+.field.pr-10 {
+  padding-right: 2.5rem;
 }

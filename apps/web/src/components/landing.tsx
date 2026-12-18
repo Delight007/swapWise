@@ -37,9 +37,7 @@ export function Landing() {
       <header className="sticky top-0 z-30 border-b border-blue-100/70 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[70px] max-w-6xl items-center justify-between px-5">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
-              <ArrowRight size={19} />
-            </span>
+            <img src="/swapwise-mark.svg" alt="SwapWise" className="h-8 w-8 rounded-2xl" />
             SwapWise
           </Link>
           <nav className="hidden items-center gap-8 text-xs font-medium text-slate-600 md:flex">
@@ -175,9 +173,7 @@ export function Landing() {
         </div>
         <Card className="overflow-hidden p-4 md:p-5">
           <div className="flex items-center gap-2 border-b border-blue-50 pb-3">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-blue-600 text-white">
-              <ArrowRight size={15} />
-            </span>
+            <img src="/swapwise-mark.svg" alt="" className="h-7 w-7 rounded-xl" />
             <b className="text-xs">SwapWise</b>
             <span className="ml-auto text-[10px] text-slate-400">
               Illustrative interface preview
@@ -251,7 +247,7 @@ export function Landing() {
       <footer className="border-t border-blue-100 bg-white/80 px-5 py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-xs text-slate-500 md:flex-row">
           <Link href="/" className="text-base font-bold text-slate-900">
-            🔵 SwapWise
+            <img src="/swapwise-mark.svg" alt="" className="mr-1 inline-block h-5 w-5 rounded-md align-[-3px]" /> SwapWise
           </Link>
           <p>© {new Date().getFullYear()} SwapWise. Research tool — not financial advice.</p>
           <div className="flex gap-5">

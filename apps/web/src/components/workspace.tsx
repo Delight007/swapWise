@@ -134,9 +134,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       >
         <div className="mb-9 flex items-center justify-between px-1">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
-              »
-            </span>
+            <img src="/swapwise-mark.svg" alt="SwapWise" className="h-8 w-8 rounded-2xl" />
             SwapWise
           </Link>
           <button onClick={() => setOpen(false)} className="md:hidden">

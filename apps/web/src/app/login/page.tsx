@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, BarChart3, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { walletSignIn, walletAvailable } from "@/lib/wallet";
+import { AuthSplash } from "@/components/auth-splash";
 
 function GoogleIcon() {
   return (
@@ -35,8 +36,14 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const { signIn, signInWithGoogle, setWalletSession, configured } = useAuth();
   const router = useRouter();
+
+  function goOverview() {
+    setRedirecting(true);
+    setTimeout(() => router.push("/overview"), 1100);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,7 +52,7 @@ export default function Login() {
     const { error } = await signIn(email, password);
     setBusy(false);
     if (error) setError(error);
-    else router.push("/overview");
+    else goOverview();
   }
 
   async function onGoogle() {
@@ -60,7 +67,7 @@ export default function Login() {
     try {
       const s = await walletSignIn();
       setWalletSession(s);
-      router.push("/overview");
+      goOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Wallet sign-in failed.");
     } finally {
@@ -68,14 +75,14 @@ export default function Login() {
     }
   }
 
+  if (redirecting) return <AuthSplash />;
+
   return (
     <main className="grid min-h-screen bg-white md:grid-cols-2">
       <section className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-[390px]">
           <Link href="/" className="mb-12 flex items-center gap-2 text-lg font-bold">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
-              »
-            </span>
+            <img src="/swapwise-mark.svg" alt="SwapWise" className="h-8 w-8 rounded-2xl" />
             SwapWise
           </Link>
           <h1 className="text-3xl font-bold">Welcome Back</h1>
@@ -96,7 +103,7 @@ export default function Login() {
           <form className="mt-7 space-y-4" onSubmit={onSubmit}>
             <label className="block text-xs font-semibold">
               Email Address
-              <div className="relative mt-2">
+              <div className="relative mt-2 ">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                 <input
                   required

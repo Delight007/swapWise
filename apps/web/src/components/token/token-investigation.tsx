@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,12 +11,17 @@ import {
   AlertTriangle,
   CheckCircle2,
   Inbox,
+  Check,
 } from "lucide-react";
 import { Workspace, PageHeading, MiniChart } from "@/components/workspace";
 import { Card } from "@/components/ui";
 import { useTokenIdentity, useTokenPools } from "@/lib/hooks";
 import { MarketCard, PriceChart, RecentTrades } from "@/components/token/market-data";
 import { ApiRequestError } from "@/lib/api";
+import { recordInvestigation } from "@/lib/activity";
+import { addWatchlistItem } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useQueryClient } from "@tanstack/react-query";
 import type { TokenPool } from "@swapwise/api-contracts";
 
 const isVerifiedMint = (c: string | undefined) => c === "spl-token-mint" || c === "token-2022-mint";
@@ -83,6 +88,9 @@ function PoolOption({
 
 export function TokenInvestigation({ mint }: { mint: string }) {
   const router = useRouter();
+  useEffect(() => {
+    recordInvestigation(mint);
+  }, [mint]);
   const identity = useTokenIdentity(mint);
   const verified = isVerifiedMint(identity.data?.classification);
   // Sequential flow: pools only after identity confirms a supported mint.
@@ -96,7 +104,24 @@ export function TokenInvestigation({ mint }: { mint: string }) {
   const poolList = pools.data?.pools ?? [];
   const selectedPool = userSelectedPool ?? pools.data?.defaultPoolAddress ?? null;
   const needsExplicitSelection = poolList.length > 0 && pools.data?.defaultPoolAddress == null;
-  const canInvestigate = verified && selectedPool != null;
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [watchlistState, setWatchlistState] = useState<"idle" | "busy" | "added" | "error">("idle");
+
+  async function onAddToWatchlist() {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    setWatchlistState("busy");
+    try {
+      await addWatchlistItem(mint);
+      setWatchlistState("added");
+      void queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+    } catch {
+      setWatchlistState("error");
+    }
+  }
 
   return (
     <Workspace>
@@ -112,18 +137,23 @@ export function TokenInvestigation({ mint }: { mint: string }) {
         action={
           <button
             className="btn btn-primary"
-            disabled={!canInvestigate}
-            title={
-              !verified
-                ? "Verify the mint identity first"
-                : needsExplicitSelection && !selectedPool
-                  ? "Select a liquidity pool first"
-                  : undefined
-            }
-            onClick={() => router.push(`/investigate?mint=${mint}&pool=${selectedPool ?? ""}`)}
+            disabled={watchlistState === "busy" || watchlistState === "added"}
+            onClick={onAddToWatchlist}
           >
-            <Star size={14} />
-            Investigate
+            {watchlistState === "added" ? (
+              <Check size={14} />
+            ) : watchlistState === "busy" ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <Star size={14} />
+            )}
+            {watchlistState === "added"
+              ? "Added to Watchlist"
+              : watchlistState === "error"
+                ? "Try again"
+                : !user
+                  ? "Sign in to save"
+                  : "Add to Watchlist"}
           </button>
         }
       />

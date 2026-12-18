@@ -31,9 +31,7 @@ export default function ForgotPassword() {
     <main className="grid min-h-screen place-items-center bg-white px-6">
       <div className="w-full max-w-[390px]">
         <Link href="/" className="mb-10 flex items-center gap-2 text-lg font-bold">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-600 text-white">
-            »
-          </span>
+          <img src="/swapwise-mark.svg" alt="SwapWise" className="h-8 w-8 rounded-2xl" />
           SwapWise
         </Link>
         <h1 className="text-2xl font-bold">Reset password</h1>

@@ -113,7 +113,8 @@ async fn get_jwks(state: &AppState, force: bool) -> ApiResult<JwkSet> {
 fn supabase_validation(alg: Algorithm, issuer: &str) -> Validation {
     let mut val = Validation::new(alg);
     val.set_issuer(&[issuer]);
-    val // aud varies per client — validated by Supabase at issuance
+    val.set_audience(&["authenticated"]);
+    val
 }
 
 /// Verify a Supabase access token. Tries the algorithm declared in the
@@ -154,12 +155,8 @@ async fn verify_supabase(token: &str, state: &AppState) -> ApiResult<AuthUser> {
                             wallet_session: false,
                         });
                     }
-                    Err(e) => {
-                        eprintln!("[jwt-debug] supabase decode failed: {e:?} iss={issuer}");
-                    }
+                    Err(_) => {}
                 }
-            } else {
-                eprintln!("[jwt-debug] kid {kid} not in jwks (force={force})");
             }
         }
         return Err(AppError::Unauthorized);
@@ -170,6 +167,7 @@ async fn verify_supabase(token: &str, state: &AppState) -> ApiResult<AuthUser> {
         if let Some(secret) = &state.config.supabase_jwt_secret {
             let mut val = Validation::new(Algorithm::HS256);
             val.set_issuer(&[issuer.as_str()]);
+            val.set_audience(&["authenticated"]);
             let data =
                 decode::<SupabaseClaims>(token, &DecodingKey::from_secret(secret.as_bytes()), &val)
                     .map_err(|_| AppError::Unauthorized)?;

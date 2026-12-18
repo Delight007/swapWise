@@ -8,6 +8,39 @@ import { Card, Button } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { addWatchlistItem, getWatchlist, removeWatchlistItem } from "@/lib/api";
 import { isSolanaAddress } from "@/lib/investigation-params";
+import { useTokenMarket } from "@/lib/hooks";
+import type { WatchlistItem } from "@/lib/api";
+
+function fmtPrice(p: number | null): string {
+  if (p == null) return "—";
+  if (p < 0.01) return `$${p.toExponential(2)}`;
+  return `$${p.toFixed(4)}`;
+}
+
+function WatchlistRow({ item, onRemove }: { item: WatchlistItem; onRemove: () => void }) {
+  const market = useTokenMarket(item.mint);
+  const price = market.data?.priceUsd ?? null;
+  const change = market.data?.priceChange24hPct ?? null;
+  return (
+    <div className="grid grid-cols-[1fr_100px_100px_100px_35px] items-center border-b border-slate-50 px-5 py-4 text-xs">
+      <Link
+        href={`/token/${item.mint}`}
+        className="truncate font-mono text-[11px] text-blue-700 hover:underline"
+        title={item.mint}
+      >
+        {item.mint.slice(0, 8)}…{item.mint.slice(-6)}
+      </Link>
+      <span>{fmtPrice(price)}</span>
+      <span className={change != null && change >= 0 ? "text-emerald-600" : change != null ? "text-red-500" : "text-slate-400"}>
+        {change != null ? `${change >= 0 ? "+" : ""}${change.toFixed(2)}%` : "—"}
+      </span>
+      <span className="text-slate-400">{new Date(item.addedAt).toLocaleDateString()}</span>
+      <button aria-label="Remove token" onClick={onRemove}>
+        <Trash2 size={14} className="text-slate-400" />
+      </button>
+    </div>
+  );
+}
 
 export default function Watchlist() {
   const { accessToken, loading: authLoading } = useAuth();
@@ -76,7 +109,7 @@ export default function Watchlist() {
         description="Track your favorite Solana tokens."
         action={
           <form
-            className="flex items-center gap-2"
+            className="flex min-w-0 items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               const v = mint.trim();
@@ -89,12 +122,12 @@ export default function Watchlist() {
             }}
           >
             <input
-              className="field w-64"
+              className="field w-64 min-w-0 flex-1 sm:w-64"
               placeholder="Token mint address"
               value={mint}
               onChange={(e) => setMint(e.target.value)}
             />
-            <Button type="submit">
+            <Button type="submit" className="shrink-0 whitespace-nowrap">
               <Plus size={14} />
               Add Token
             </Button>
@@ -128,24 +161,7 @@ export default function Watchlist() {
             <span />
           </div>
           {items.map((item) => (
-            <div
-              key={item.id}
-              className="grid grid-cols-[1fr_100px_100px_100px_35px] items-center border-b border-slate-50 px-5 py-4 text-xs"
-            >
-              <Link
-                href={`/token/${item.mint}`}
-                className="truncate font-mono text-[11px] text-blue-700 hover:underline"
-                title={item.mint}
-              >
-                {item.mint.slice(0, 8)}…{item.mint.slice(-6)}
-              </Link>
-              <span className="text-slate-400">—</span>
-              <span className="text-slate-400">—</span>
-              <span className="text-slate-400">{new Date(item.addedAt).toLocaleDateString()}</span>
-              <button aria-label="Remove token" onClick={() => remove.mutate(item.id)}>
-                <Trash2 size={14} className="text-slate-400" />
-              </button>
-            </div>
+            <WatchlistRow key={item.id} item={item} onRemove={() => remove.mutate(item.id)} />
           ))}
         </Card>
       )}

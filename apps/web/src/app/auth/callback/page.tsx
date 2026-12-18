@@ -3,9 +3,10 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
+import { AuthSplash } from "@/components/auth-splash";
 
 /// OAuth/magic-link landing: exchanges the code for a session, then
-/// redirects into the app.
+/// redirects into the app behind the branded splash.
 export default function AuthCallbackPage() {
   const router = useRouter();
   useEffect(() => {
@@ -17,14 +18,12 @@ export default function AuthCallbackPage() {
     const url = new URL(window.location.href);
     const code = url.searchParams.get("code");
     if (code) {
-      sb.auth.exchangeCodeForSession(code).finally(() => router.replace("/overview"));
+      sb.auth
+        .exchangeCodeForSession(code)
+        .then(() => setTimeout(() => router.replace("/overview"), 900));
     } else {
-      router.replace("/overview");
+      setTimeout(() => router.replace("/overview"), 600);
     }
   }, [router]);
-  return (
-    <main className="grid min-h-screen place-items-center text-sm text-slate-500">
-      Completing sign-in…
-    </main>
-  );
+  return <AuthSplash label="Completing sign-in…" />;
 }

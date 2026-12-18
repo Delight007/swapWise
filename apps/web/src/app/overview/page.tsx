@@ -34,7 +34,13 @@ export default function Overview() {
     [
       "Tokens Tracked",
       tracked != null ? String(tracked) : "—",
-      tracked != null ? "in your watchlist" : accessToken ? "loading…" : "sign in to track",
+      tracked != null
+        ? "in your watchlist"
+        : watchlist.isError
+          ? "unavailable"
+          : accessToken
+            ? "loading…"
+            : "sign in to track",
       Star,
     ],
     [
